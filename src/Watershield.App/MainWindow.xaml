@@ -11,10 +11,13 @@
                     <TextBlock Text="WATERSHIELD" FontSize="22" FontWeight="Bold" Foreground="White" />
                     <TextBlock Text="Winter operations" FontSize="13" Foreground="#BDCEDB" Margin="0,4,0,0" />
                 </StackPanel>
-                <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#234257"
-                        CornerRadius="6" Padding="12,7">
-                    <TextBlock Text="Simulated operator session" FontSize="12" Foreground="#E3EDF5" />
-                </Border>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="Open live map" Click="OpenLiveMap_Click" Padding="12,6" Margin="0,0,12,0"
+                            Background="#2F9BB8" Foreground="White" BorderThickness="0" Cursor="Hand" />
+                    <Border Background="#234257" CornerRadius="6" Padding="12,7">
+                        <TextBlock Text="Simulated operator session" FontSize="12" Foreground="#E3EDF5" />
+                    </Border>
+                </StackPanel>
             </Grid>
         </Border>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
