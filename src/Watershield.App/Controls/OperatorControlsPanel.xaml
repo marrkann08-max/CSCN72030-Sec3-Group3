@@ -132,6 +132,7 @@
             <StackPanel Grid.Column="2">
                 <Border Background="White" CornerRadius="10" BorderBrush="#E0E7EF" BorderThickness="1" Padding="26">
                     <StackPanel>
+                        <TextBlock x:Name="LiveTelemetry" Text="Waiting for the first live reading…" Margin="0,0,0,12" TextWrapping="Wrap" FontSize="14" Foreground="#586D80" />
                         <TextBlock x:Name="SelectedDeviceName" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,22">
                             <TextBlock x:Name="SelectedDeviceId" FontSize="14" Foreground="#586D80" />

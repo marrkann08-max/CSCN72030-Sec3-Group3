@@ -35,3 +35,14 @@ The standalone prototype uses the Windows username as its simulated operator ide
 To demonstrate the panel, run Watershield.App. Cancel a Lower blade command, then confirm it to see DOWN. Set salt to 60 to see success, and try 130 to see rejection. Route, warning-sign and dispatch actions use the existing controllers' own validation. Scenario CSV files and risk configuration are copied into build and publish output.
 
 Verification for this step: the 14 committed operator-control test cases pass unchanged. All 152 solution tests pass, including the 26 risk cases. The WPF app builds, and a separate startup check verified all five loaded controllers, blade cancellation and confirmation, salt acceptance and rejection, route assignment, warning-sign activation and initial dispatch. This check exercised the configured control session without clicking through the confirmation dialog.
+
+
+## Shared polling and map integration
+
+MainWindow now contains Live road map and Operator controls tabs backed by one DeviceFactory device set and Hassnain’s SystemManager. OperatorTargetFactory builds control targets from those existing instances. Polling, risk evaluation, map updates and controls use the WPF dispatcher; the confirmation dialog still revalidates a command before sending it. The controls tab displays the latest polled feedback separately from command results.
+
+Change the scenario in the header to replace both views’ devices together. Commands are unavailable until the first reading. Closing the window waits for scenario changes and shuts down the shared devices. The previous separate live-map window has been removed.
+
+Verification: Release build succeeds; all 203 solution tests pass. Three new integration cases check the real device set for light snow, heavy snow and freezing rain: shared controller identity, blade/salt commands surviving polling, and cancelled/invalid commands leaving feedback unchanged. A separate WPF smoke check confirmed live blade feedback, scenario replacement and clean window shutdown.
+
+Login authorization, alarms/logging and Prisha’s shell remain separate team integration tasks. This still uses a simulated Windows-user session and the existing two-second polling interval.

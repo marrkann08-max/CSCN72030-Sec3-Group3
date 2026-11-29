@@ -1,3 +1,5 @@
+using System.Globalization;
+using Watershield.Core.Telemetry;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -6,17 +8,28 @@ using Watershield.Core.Controls;
 
 namespace Watershield.App.Controls;
 
-public sealed record ControlAction(string Label, string Action, string? InitialValue, string Hint, string Effect,
-    bool EditableValue = true);
-public sealed record ControlTarget(IActuator Device, IReadOnlyList<ControlAction> Actions)
-{
-    public string Label => $"{Device.Name} ({Device.DeviceId})";
-}
-
 public partial class OperatorControlsPanel : UserControl
 {
     private OperatorControls? controls;
     private string user = "";
+    private SystemSnapshot? latest;
+
+    public void RefreshTelemetry(SystemSnapshot snapshot)
+    {
+        latest = snapshot;
+        ShowTelemetry();
+    }
+
+    private void ShowTelemetry()
+    {
+        if (DeviceSelector.SelectedItem is not ControlTarget target) return;
+        var reading = latest?.Devices.FirstOrDefault(device => device.DeviceId == target.Device.DeviceId);
+        DeviceStatusText.Text = target.Device.Status.ToString();
+        LiveTelemetry.Text = reading?.LatestPacket is { } packet
+            ? $"Latest telemetry ({reading.Quality}): " + string.Join(" · ", packet.Values.Select(item =>
+                $"{item.Key}: {Convert.ToString(item.Value.Value, CultureInfo.InvariantCulture)} {item.Value.Unit}"))
+            : "Waiting for the first live reading…";
+    }
 
     public OperatorControlsPanel() => InitializeComponent();
 
@@ -25,6 +38,7 @@ public partial class OperatorControlsPanel : UserControl
         ArgumentNullException.ThrowIfNull(controlSession);
         controls = controlSession;
         user = currentUser;
+        latest = null;
         DeviceSelector.ItemsSource = targets;
         DeviceSelector.SelectedIndex = targets.Count > 0 ? 0 : -1;
     }
@@ -37,6 +51,7 @@ public partial class OperatorControlsPanel : UserControl
         DeviceStatusText.Text = target.Device.Status.ToString();
         Feedback.Text = "No command sent for this device.";
         FeedbackPanel.Background = new SolidColorBrush(Color.FromRgb(234, 240, 247));
+        ShowTelemetry();
         ActionSelector.ItemsSource = target.Actions;
         ActionSelector.SelectedIndex = target.Actions.Count > 0 ? 0 : -1;
     }

@@ -1,0 +1,128 @@
+<UserControl x:Class="Watershield.App.Mapping.LiveMapView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15" Foreground="#142C44"
+             Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+    <UserControl.Resources>
+        <ResourceDictionary Source="MapTheme.xaml" />
+    </UserControl.Resources>
+
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" MinWidth="220" />
+            <ColumnDefinition Width="*" MinWidth="360" />
+            <ColumnDefinition Width="330" MinWidth="260" />
+        </Grid.ColumnDefinitions>
+
+        <!-- road list -->
+        <Border Style="{StaticResource Card}" Margin="0,0,16,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <DockPanel>
+                        <TextBlock x:Name="RoadCount" DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="0,0,0,3" />
+                        <TextBlock Text="Roads" Style="{StaticResource SectionHeading}" />
+                    </DockPanel>
+                    <TextBlock Text="Worst risk first" Style="{StaticResource Caption}" Margin="0,2,0,12" />
+                    <Grid>
+                        <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" AutomationProperties.Name="Search roads"
+                                 ToolTip="Search by street name or segment ID (Ctrl+F)" />
+                        <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{StaticResource SecondaryText}"
+                                   VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False" />
+                        <TextBlock x:Name="SearchHint" Text="Search street or ID" Foreground="#8396A8" FontSize="15"
+                                   VerticalAlignment="Center" Margin="36,0,0,0" IsHitTestVisible="False" />
+                        <Button x:Name="ClearSearch" Content="&#xE711;" HorizontalAlignment="Right" Width="28" Height="28" Margin="0,0,4,0"
+                                Style="{StaticResource ToolButton}" BorderThickness="0" FontSize="10" Visibility="Collapsed"
+                                ToolTip="Clear search (Esc)" AutomationProperties.Name="Clear search" />
+                    </Grid>
+                </StackPanel>
+                <Grid>
+                    <ListBox x:Name="RoadList" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource RoadItem}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Road segments">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="6,0,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse Width="10" Height="10" Margin="0,6,10,0" VerticalAlignment="Top"
+                                             Fill="{Binding Level, Converter={StaticResource RiskBrush}}" />
+                                    <StackPanel Grid.Column="1" Grid.ColumnSpan="2">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Name}" />
+                                        <DockPanel Margin="0,3,0,0">
+                                            <Border DockPanel.Dock="Right" CornerRadius="10" Padding="8,1,8,2" VerticalAlignment="Center"
+                                                    Background="{Binding Level, Converter={StaticResource RiskBrush}, ConverterParameter=tint}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding ScoreText, StringFormat={}{0} ·}" Margin="0,0,4,0"
+                                                               Foreground="{Binding Level, Converter={StaticResource RiskBrush}}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <!-- no current score: just say Unavailable -->
+                                                                    <DataTrigger Binding="{Binding Score}" Value="{x:Null}">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding LevelText}"
+                                                               Foreground="{Binding Level, Converter={StaticResource RiskBrush}}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <TextBlock Text="{Binding Id, StringFormat=Segment {0}}" FontSize="12" Foreground="#3B5067"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="NoRoads" Text="No roads match your search." Style="{StaticResource Caption}" FontSize="14"
+                               HorizontalAlignment="Center" Margin="0,24,0,0" Visibility="Collapsed" />
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <!-- map -->
+        <Border Grid.Column="1" Style="{StaticResource Card}" Padding="0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <DockPanel Margin="16,12,12,12">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="ZoomInButton" Content="&#xE710;" Style="{StaticResource ToolButton}" ToolTip="Zoom in (+)" AutomationProperties.Name="Zoom in" />
+                        <Button x:Name="ZoomOutButton" Content="&#xE738;" Style="{StaticResource ToolButton}" ToolTip="Zoom out (-)" AutomationProperties.Name="Zoom out" />
+                        <Button x:Name="FitButton" Content="&#xE9A6;" Style="{StaticResource ToolButton}" ToolTip="Show all roads (0)" AutomationProperties.Name="Show all roads" />
+                    </StackPanel>
+                    <WrapPanel x:Name="Legend" VerticalAlignment="Center" />
+                </DockPanel>
+                <Border x:Name="MapFrame" Grid.Row="1" Background="{StaticResource MapWater}" CornerRadius="0,0,8,8" ClipToBounds="True"
+                        Cursor="SizeAll" AutomationProperties.Name="Road map">
+                    <Grid>
+                        <Canvas x:Name="MapCanvas" />
+                        <Border x:Name="MapOverlay" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#E6FFFFFF"
+                                CornerRadius="8" Padding="18,12" IsHitTestVisible="False">
+                            <TextBlock x:Name="MapOverlayText" Text="Waiting for the first readings…" FontSize="15" />
+                        </Border>
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12" Background="#D9FFFFFF" CornerRadius="6"
+                                Padding="10,5" IsHitTestVisible="False">
+                            <TextBlock Text="Scroll to zoom · drag to move · click a road for details" FontSize="12" Foreground="{StaticResource SecondaryText}" />
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- details for the selected road -->
+        <Border Grid.Column="2" Style="{StaticResource Card}" Margin="16,0,0,0" Padding="0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,18">
+                <StackPanel x:Name="DetailsPanel" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
