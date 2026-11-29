@@ -2,12 +2,23 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Watershield.App.Controls"
-        Title="WATERSHIELD" Height="650" Width="900" MinWidth="680" MinHeight="500">
-    <DockPanel Margin="28">
-        <TextBlock DockPanel.Dock="Top" Text="WATERSHIELD · Simulated operator session"
-                   FontSize="16" Margin="0,0,0,18" />
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <controls:OperatorControlsPanel x:Name="OperatorPanel" />
+        Title="WATERSHIELD · Operator controls" Height="730" Width="1080" MinWidth="840" MinHeight="600"
+        Background="#F3F6FA" FontFamily="Segoe UI" Foreground="#142C44">
+    <DockPanel Background="#F3F6FA">
+        <Border DockPanel.Dock="Top" Background="#112B42" Padding="30,22">
+            <Grid>
+                <StackPanel>
+                    <TextBlock Text="WATERSHIELD" FontSize="22" FontWeight="Bold" Foreground="White" />
+                    <TextBlock Text="Winter operations" FontSize="13" Foreground="#BDCEDB" Margin="0,4,0,0" />
+                </StackPanel>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#234257"
+                        CornerRadius="6" Padding="12,7">
+                    <TextBlock Text="Simulated operator session" FontSize="12" Foreground="#E3EDF5" />
+                </Border>
+            </Grid>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <controls:OperatorControlsPanel x:Name="OperatorPanel" Margin="30,26,30,30" />
         </ScrollViewer>
     </DockPanel>
 </Window>

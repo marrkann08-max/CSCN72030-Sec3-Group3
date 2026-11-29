@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Watershield.Core.Contracts;
 using Watershield.Core.Controls;
 
@@ -31,6 +32,11 @@ public partial class OperatorControlsPanel : UserControl
     private void DeviceChanged(object sender, SelectionChangedEventArgs e)
     {
         if (DeviceSelector.SelectedItem is not ControlTarget target) return;
+        SelectedDeviceName.Text = target.Device.Name;
+        SelectedDeviceId.Text = target.Device.DeviceId;
+        DeviceStatusText.Text = target.Device.Status.ToString();
+        Feedback.Text = "No command sent for this device.";
+        FeedbackPanel.Background = new SolidColorBrush(Color.FromRgb(234, 240, 247));
         ActionSelector.ItemsSource = target.Actions;
         ActionSelector.SelectedIndex = target.Actions.Count > 0 ? 0 : -1;
     }
@@ -60,6 +66,14 @@ public partial class OperatorControlsPanel : UserControl
                 MessageBox.Show(Window.GetWindow(this), message, "Confirm command",
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes);
             Feedback.Text = feedback.Message;
+            DeviceStatusText.Text = target.Device.Status.ToString();
+            FeedbackPanel.Background = new SolidColorBrush(feedback.Result?.Outcome switch
+            {
+                CommandOutcome.Success => Color.FromRgb(231, 245, 238),
+                CommandOutcome.Rejected or CommandOutcome.Failed => Color.FromRgb(255, 241, 225),
+                _ => Color.FromRgb(234, 240, 247)
+            });
+            FeedbackPanel.BringIntoView();
         }
         finally { SendButton.IsEnabled = true; }
     }
