@@ -134,6 +134,38 @@ public sealed class RiskEngineTests
         Assert.AreEqual(42, engine.Evaluate("R1", Readings(), PollingInterval).Score);
     }
 
+    [TestMethod]
+    public void NewFaultPacketCannotFallBackToOlderHealthyPacket()
+    {
+        var engine = Engine();
+        RiskAssessment previous = engine.Evaluate("R1", Readings(), PollingInterval);
+        DeviceReading[] readings = Readings();
+        DeviceReading faulty = readings[0] with
+        {
+            Packet = readings[0].Packet with
+            {
+                Values = new Dictionary<string, TelemetryValue>(),
+                Quality = TelemetryQuality.Fault
+            }
+        };
+        readings[0] = readings[0] with
+        {
+            Packet = readings[0].Packet with
+            {
+                TimestampUtc = Now.AddSeconds(-1)
+            }
+        };
+
+        RiskAssessment result = engine.Evaluate(
+            "R1", [.. readings, faulty], PollingInterval);
+
+        Assert.IsFalse(result.IsAvailable);
+        Assert.IsNull(result.Score);
+        Assert.IsNull(result.Level);
+        Assert.AreEqual("Risk unavailable", result.Message);
+        Assert.AreEqual(previous.Score, result.Historical?.Score);
+        Assert.AreEqual(previous.TimestampUtc, result.Historical?.TimestampUtc);
+    }
     private static RiskEngine Engine() => new(clock: new FixedClock());
 
     private static DeviceReading[] Readings(double road = -8.4, double surface = -9.1,
