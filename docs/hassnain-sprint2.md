@@ -42,11 +42,11 @@ Pass the WPF dispatcher's `SynchronizationContext` to `SystemManager` so polling
     - the last service time
     - the nearest plows
   - keyboard shortcuts: Ctrl+F to search, Esc to clear, + / − / 0 to zoom, and arrow keys in the road list
-- `LiveMapWindow` runs the whole loop. Its header has a scenario switcher (light snow / heavy snow / freezing rain), the "Simulated data — prototype" label and the last update time. Its status bar shows device health and any faulty devices. For now, MainWindow opens it with **Open live map**.
+- `MainWindow` now owns one shared device set and polling loop. Its Live road map and Operator controls tabs share the selected scenario, with a common health status bar and last-update time. Commands appear in the controls tab’s latest telemetry on the next poll. Scenario changes stop the old devices and rebuild both views together.
 
 ## Tests
 
-`tests/Watershield.HassnainSprint2Tests` has 34 MSTest tests, built red then green:
+`tests/Watershield.HassnainSprint2Tests` has 50 passing test cases, including three shared-control integration scenarios:
 
 ```
 dotnet test tests\Watershield.HassnainSprint2Tests
@@ -54,7 +54,6 @@ dotnet test tests\Watershield.HassnainSprint2Tests
 
 ## Still needed during integration
 
-- Move `LiveMapView` into Prisha's shell map area, then remove the temporary button.
-- Give the operator Controls panel the controller instances from the same `DeviceFactory` set, instead of its own copies.
+- Move the integrated map/controls session into Prisha's shell when that shell is ready.
 - Connect alarm and logging consumers to `SystemManager.CycleCompleted`. Fill `lastServiceUtc` from the logging module.
 - Assign the simulated sensors to more than one road. For now they all report for the first road, so the other roads show as Unavailable.

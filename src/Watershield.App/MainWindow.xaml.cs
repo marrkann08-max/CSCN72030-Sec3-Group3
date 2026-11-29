@@ -1,70 +1,147 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
-using Watershield.App.Controls;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Watershield.Core.Contracts;
+using Watershield.Core.Mapping;
 using Watershield.App.Mapping;
+using Watershield.Core.Risk;
+using Watershield.Core.Telemetry;
+using Watershield.Devices.Muhammad;
+using Watershield.App.Controls;
 using Watershield.Core.Controls;
-using Watershield.Devices.Adilbhai;
-using Watershield.Devices.Keshav;
-using Watershield.Devices.Naitik;
-using Watershield.Devices.Prisha;
 
 namespace Watershield.App;
 
+// One device set and dispatcher for telemetry, risk, map and operator commands.
 public partial class MainWindow : Window
 {
-    private LiveMapWindow? liveMap;
+    private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(2);
 
-    // T38 live map lives in its own window until the shell has a map area
-    private void OpenLiveMap_Click(object sender, RoutedEventArgs e)
-    {
-        if (liveMap is { IsLoaded: true })
-        {
-            liveMap.Activate();
-            return;
-        }
-
-        liveMap = new LiveMapWindow { Owner = this };
-        liveMap.Show();
-    }
+    private readonly string dataFolder = Path.Combine(AppContext.BaseDirectory, "data");
+    private RoadSegment[]? roads;
+    private SystemManager? system;
+    private bool closingAfterShutdown, switching;
+    private readonly SemaphoreSlim sessionGate = new(1, 1);
 
     public MainWindow()
     {
         InitializeComponent();
-        string scenario = Path.Combine(AppContext.BaseDirectory, "data", "scenarios", "light-snow");
-        string[] routes = ["R-01", "R-02"];
-        string[] messages = ["ICY ROAD AHEAD", "SLOW DOWN", "SNOW CLEARING IN PROGRESS"];
-        ControlTarget[] targets =
-        [
-            new(new SnowplowBladeController("PLOW-02-blade", "R-01", Path.Combine(scenario, "blade.csv")),
-            [new("Raise blade", "SetBlade", "UP", "The blade will move to UP.", "Raise the snowplow blade", false),
-             new("Lower blade", "SetBlade", "DOWN", "The blade will move to DOWN.", "Lower the snowplow blade", false)]),
-            new(new SaltSpreaderController("PLOW-02-salt", "R-01", Path.Combine(scenario, "salt-spreader.csv")),
-            [new("Set salt output", "SetSaltRate", "60", "Enter 0 to 100 % in steps of 5.", "Change salt spreader output")]),
-            new(new SnowplowRouteController("PLOW-02-route", "R-01", Path.Combine(scenario, "snowplow-route.csv"), routes),
-            [new("Assign route", "AssignRoute", "R-02", "Available routes: R-01, R-02.", "Assign the selected route to the plow")]),
-            new(new VariableWarningSignController("SIGN-01", "R-01", Path.Combine(scenario, "warning-sign.csv"), messages),
-            [new("Activate warning", "SetMessage", "ICY ROAD AHEAD", string.Join(" / ", messages), "Display the selected warning message"),
-             new("Clear warning", "Deactivate", null, "The warning sign will be cleared.", "Deactivate the warning sign")]),
-            new(new DispatchController("PLOW-04", Path.Combine(scenario, "dispatch.csv"), routes),
-            [new("Dispatch plow", "Dispatch", "R-01", "Destination: R-01 or R-02. The plow must be available.", "Dispatch the plow to the destination"),
-             new("Recall plow", "Recall", null, "The plow must be dispatched.", "Recall the plow toward its depot")])
-        ];
+        PollingText.Text = $"Polling every {PollingInterval.TotalSeconds:0} s";
+        Loaded += async (_, _) => await StartScenarioAsync("light-snow");
+        Closing += OnClosing;
+        foreach (RadioButton option in ScenarioPicker.Children.OfType<RadioButton>())
+            option.Checked += async (_, _) => { if (IsLoaded) await StartScenarioAsync((string)option.Tag); };
+    }
 
-        foreach (ControlTarget target in targets)
+    private async Task StartScenarioAsync(string scenario)
+    {
+        if (switching || closingAfterShutdown) return;
+        switching = true;
+        ScenarioPicker.IsEnabled = false;
+        await sessionGate.WaitAsync();
+        try
         {
-            target.Device.Initialize();
-            if (target.Device.Status == Watershield.Core.Contracts.DeviceStatus.Online)
-                target.Device.ReadTelemetry();
+            OperatorPanel.IsEnabled = false;
+            // stop the old scenario's devices before starting the new set
+            if (system is not null)
+            {
+                await system.DisposeAsync();
+                system = null;
+            }
+
+            roads ??= RoadNetwork.Load(Path.Combine(dataFolder, "map", "roads.geojson"));
+            var risk = new RiskEngine(RiskOptions.Load(Path.Combine(dataFolder, "config", "risk.json")));
+
+            // the simulated sensors all sit on the first road for now; the other roads
+            // correctly show as Unavailable until they get their own sensors
+            var devices = DeviceFactory.Create(Path.Combine(dataFolder, "scenarios", scenario), roads[0].Id, roads.Select(road => road.Id));
+            ControlTarget[] targets = OperatorTargetFactory.Create(devices);
+            string user = Environment.UserName;
+            var controls = new OperatorControls((currentUser, deviceId) =>
+                currentUser == user && targets.Any(target => target.Device.DeviceId == deviceId));
+            OperatorPanel.Configure(controls, user, targets);
+            system = new SystemManager(devices, roads.Select(road => road.Id), risk, PollingInterval,
+                uiContext: new DispatcherSynchronizationContext(Dispatcher));
+
+            var model = new MapViewModel(roads);
+            var map = new LiveMapView(model);
+            MapHost.Content = map;
+            model.Select(roads[0].Id); // open on the monitored road so there's something to see straight away
+
+            system.CycleCompleted += snapshot =>
+            {
+                map.Update(snapshot);
+                ShowHealth(snapshot);
+                OperatorPanel.RefreshTelemetry(snapshot);
+                OperatorPanel.IsEnabled = true;
+            };
+            system.PollingFailed += error => Dispatcher.BeginInvoke(() => ProblemText.Text = "Polling problem: " + error.Message);
+
+            HealthText.Text = "Starting devices…";
+            ProblemText.Text = "";
+            await system.StartAsync();
         }
-        Closed += (_, _) =>
+        catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException)
         {
-            foreach (ControlTarget target in targets) target.Device.Shutdown();
-        };
+            MapHost.Content = new TextBlock
+            {
+                Text = "Map unavailable\n\n" + error.Message,
+                Margin = new Thickness(40),
+                FontSize = 16,
+                TextWrapping = TextWrapping.Wrap,
+            };
+            HealthText.Text = "Not running";
+            ProblemText.Text = error.Message;
+        }
+        finally
+        {
+            sessionGate.Release();
+            ScenarioPicker.IsEnabled = !closingAfterShutdown;
+            switching = false;
+        }
+    }
 
-        // The login module supplies the current identity and permission callback when integrated.
-        string operatorName = Environment.UserName;
-        var controls = new OperatorControls((user, deviceId) =>
-            user == operatorName && targets.Any(target => target.Device.DeviceId == deviceId));
-        OperatorPanel.Configure(controls, operatorName, targets);
+    private void ShowHealth(SystemSnapshot snapshot)
+    {
+        int ok = snapshot.Devices.Count(device => device.Quality == TelemetryQuality.Ok);
+        int total = snapshot.Devices.Count;
+        HealthText.Text = ok == total ? $"All {total} devices reporting" : $"{ok} of {total} devices reporting";
+        HealthDot.Fill = ok == total ? RiskColours.Normal : ok == 0 ? RiskColours.Critical : RiskColours.Elevated;
+
+        string[] problems = snapshot.Devices.Where(device => device.Quality != TelemetryQuality.Ok)
+            .Select(device => $"{device.Name}: {device.Quality}{(device.Error is null ? "" : " (" + device.Error + ")")}")
+            .ToArray();
+        ProblemText.Text = string.Join(" · ", problems);
+        LastUpdate.Text = snapshot.TimestampUtc.ToLocalTime().ToString("HH:mm:ss");
+    }
+
+    // stop polling and shut the devices down before the window actually closes
+    private async void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (closingAfterShutdown) return;
+
+        e.Cancel = true;
+        closingAfterShutdown = true;
+        ScenarioPicker.IsEnabled = false;
+        OperatorPanel.IsEnabled = false;
+        try
+        {
+            await sessionGate.WaitAsync();
+            try
+            {
+                if (system is not null) await system.DisposeAsync();
+                system = null;
+            }
+            finally { sessionGate.Release(); }
+        }
+        finally
+        {
+            // shutdown can finish instantly, and WPF won't allow Close() while this Closing
+            // event is still running - so queue the real close for right after it
+            _ = Dispatcher.BeginInvoke(Close);
+        }
     }
 }
