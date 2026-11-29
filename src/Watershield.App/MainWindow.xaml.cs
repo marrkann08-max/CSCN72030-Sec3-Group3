@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using Watershield.App.Controls;
+using Watershield.App.Mapping;
 using Watershield.Core.Controls;
 using Watershield.Devices.Adilbhai;
 using Watershield.Devices.Keshav;
@@ -11,6 +12,21 @@ namespace Watershield.App;
 
 public partial class MainWindow : Window
 {
+    private LiveMapWindow? liveMap;
+
+    // T38 live map lives in its own window until the shell has a map area
+    private void OpenLiveMap_Click(object sender, RoutedEventArgs e)
+    {
+        if (liveMap is { IsLoaded: true })
+        {
+            liveMap.Activate();
+            return;
+        }
+
+        liveMap = new LiveMapWindow { Owner = this };
+        liveMap.Show();
+    }
+
     public MainWindow()
     {
         InitializeComponent();
