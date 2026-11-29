@@ -1,12 +1,16 @@
 using System.Globalization;
+using System.ComponentModel;
 using Watershield.Core.Contracts;
+using Watershield.Core.Telemetry;
 
 namespace Watershield.App.ViewModels;
 
-public sealed class DeviceRow
+public sealed class DeviceRow : INotifyPropertyChanged
 {
-    private readonly DeviceStatus deviceStatus;
-    private readonly TelemetryQuality quality;
+    private DeviceStatus deviceStatus;
+    private TelemetryQuality quality;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     public DeviceRow(
         string deviceId,
@@ -26,9 +30,29 @@ public sealed class DeviceRow
     }
 
     public string Id { get; }
-    public string Name { get; }
-    public string LastValid { get; }
-    public string Values { get; }
+    public string Name { get; private set; }
+    public string LastValid { get; private set; }
+    public string Values { get; private set; }
+
+    public void Update(DeviceSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.DeviceId != Id)
+        {
+            throw new ArgumentException("The snapshot must belong to this device.", nameof(snapshot));
+        }
+
+        Name = snapshot.Name;
+        deviceStatus = snapshot.Status;
+        quality = snapshot.Quality;
+        Values = snapshot.LatestPacket is { } packet ? FormatValues(packet) : "No reading";
+        LastValid = snapshot.History
+            .LastOrDefault(reading => reading.Quality == TelemetryQuality.Ok)
+            ?.TimestampUtc.ToLocalTime().ToString("HH:mm:ss")
+            ?? "No valid reading";
+
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
 
     public static string FormatValues(TelemetryPacket packet)
     {
