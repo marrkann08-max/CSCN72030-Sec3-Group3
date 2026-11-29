@@ -103,6 +103,10 @@ public static class RoadNetwork
     private static GeoPoint[] ReadLine(JsonElement line) =>
         line.EnumerateArray().Select(point =>
         {
+            // every point has to be [longitude, latitude] (a third number for height is allowed)
+            if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() < 2)
+                throw new InvalidDataException("Each road point needs a longitude and a latitude.");
+
             double longitude = point[0].GetDouble();
             double latitude = point[1].GetDouble();
             if (!double.IsFinite(longitude) || !double.IsFinite(latitude)
