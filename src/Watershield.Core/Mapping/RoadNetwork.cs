@@ -42,6 +42,30 @@ public static class RoadNetwork
         return 6371 * 2 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
     }
 
+    // shortest distance from a point to anywhere along the road (not just its corner points).
+    // Each piece of road is short, so a flat x/y projection is plenty accurate for finding the spot
+    public static double DistanceToRoadKm(RoadSegment road, GeoPoint point)
+    {
+        double best = double.PositiveInfinity;
+        double kmPerLon = 111.32 * Math.Cos(point.Latitude * Math.PI / 180), kmPerLat = 110.57;
+
+        foreach (GeoPoint[] line in road.Lines)
+        {
+            for (int i = 0; i + 1 < line.Length; i++)
+            {
+                GeoPoint a = line[i], b = line[i + 1];
+                double abX = (b.Longitude - a.Longitude) * kmPerLon, abY = (b.Latitude - a.Latitude) * kmPerLat;
+                double apX = (point.Longitude - a.Longitude) * kmPerLon, apY = (point.Latitude - a.Latitude) * kmPerLat;
+                double lengthSquared = abX * abX + abY * abY;
+                double t = lengthSquared == 0 ? 0 : Math.Clamp((apX * abX + apY * abY) / lengthSquared, 0, 1);
+                var closest = new GeoPoint(a.Longitude + (b.Longitude - a.Longitude) * t, a.Latitude + (b.Latitude - a.Latitude) * t);
+                best = Math.Min(best, DistanceKm(closest, point));
+            }
+        }
+
+        return best;
+    }
+
     private static RoadSegment ReadRoad(JsonElement feature)
     {
         JsonElement properties = feature.GetProperty("properties");

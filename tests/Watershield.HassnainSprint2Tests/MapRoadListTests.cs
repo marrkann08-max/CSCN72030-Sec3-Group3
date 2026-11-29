@@ -16,9 +16,9 @@ public sealed class MapRoadListTests
 
     private static readonly RoadSegment[] Roads =
     [
-        new("A", "King St", [[new(-80.50, 43.45), new(-80.49, 43.45)]], null),
-        new("B", "Weber St", [[new(-80.48, 43.46), new(-80.47, 43.46)]], null),
-        new("C", "Victoria St", [[new(-80.46, 43.44), new(-80.45, 43.44)]], null),
+        new("S-1", "King St", [[new(-80.50, 43.45), new(-80.49, 43.45)]], null),
+        new("S-2", "Weber St", [[new(-80.48, 43.46), new(-80.47, 43.46)]], null),
+        new("S-3", "Victoria St", [[new(-80.46, 43.44), new(-80.45, 43.44)]], null),
     ];
 
     [TestMethod]
@@ -26,9 +26,9 @@ public sealed class MapRoadListTests
     {
         var model = new MapViewModel(Roads);
 
-        model.Update(Snapshot([Risk("A", 30, RiskLevel.Normal), Risk("C", 85, RiskLevel.Critical)]));
+        model.Update(Snapshot([Risk("S-1", 30, RiskLevel.Normal), Risk("S-3", 85, RiskLevel.Critical)]));
 
-        CollectionAssert.AreEqual(new[] { "C", "A", "B" }, model.VisibleRoads.Select(row => row.Id).ToArray());
+        CollectionAssert.AreEqual(new[] { "S-3", "S-1", "S-2" }, model.VisibleRoads.Select(row => row.Id).ToArray());
         Assert.AreEqual("Critical", model.VisibleRoads[0].LevelText);
         Assert.AreEqual("85", model.VisibleRoads[0].ScoreText);
         Assert.AreEqual("Unavailable", model.VisibleRoads[2].LevelText);
@@ -44,8 +44,8 @@ public sealed class MapRoadListTests
     }
 
     [TestMethod]
-    [DataRow("weber", "B", DisplayName = "by name, any case")]
-    [DataRow(" c ", "C", DisplayName = "by segment id, trimmed")]
+    [DataRow("weber", "S-2", DisplayName = "by name, any case")]
+    [DataRow(" s-3 ", "S-3", DisplayName = "by segment id, trimmed")]
     public void Search_FiltersTheList(string search, string expected)
     {
         var model = new MapViewModel(Roads);
@@ -74,7 +74,7 @@ public sealed class MapRoadListTests
     public void Selected_GivesFriendlyReadingsRiskAndClosestPlows()
     {
         var model = new MapViewModel(Roads);
-        var risk = new RiskAssessment("A", 72, RiskLevel.High, new ReadOnlyDictionary<string, TelemetryValue>(
+        var risk = new RiskAssessment("S-1", 72, RiskLevel.High, new ReadOnlyDictionary<string, TelemetryValue>(
             new Dictionary<string, TelemetryValue>
             {
                 ["road_temperature"] = new(-6.5, "°C"),
@@ -82,7 +82,7 @@ public sealed class MapRoadListTests
             }), Now);
         model.Update(Snapshot([risk], Plow("PLOW-FAR", -80.30, 43.45), Plow("PLOW-NEAR", -80.495, 43.4505)));
 
-        model.Select("A");
+        model.Select("S-1");
         RoadDetails details = model.Selected!;
 
         Assert.AreEqual("King St", details.Road.Name);
@@ -100,10 +100,10 @@ public sealed class MapRoadListTests
     public void Selected_UnavailableRisk_ShowsUnavailableAndLabelsTheOldScoreAsHistorical()
     {
         var model = new MapViewModel(Roads);
-        var old = new RiskAssessment("A", 45, RiskLevel.Elevated, ReadOnlyDictionary<string, TelemetryValue>.Empty, Now.AddMinutes(-5));
-        model.Update(Snapshot([new RiskAssessment("A", null, null, ReadOnlyDictionary<string, TelemetryValue>.Empty, Now, old)]));
+        var old = new RiskAssessment("S-1", 45, RiskLevel.Elevated, ReadOnlyDictionary<string, TelemetryValue>.Empty, Now.AddMinutes(-5));
+        model.Update(Snapshot([new RiskAssessment("S-1", null, null, ReadOnlyDictionary<string, TelemetryValue>.Empty, Now, old)]));
 
-        model.Select("A");
+        model.Select("S-1");
 
         Assert.AreEqual("Unavailable", model.Selected!.RiskText);
         Assert.IsNull(model.Selected.Level);
@@ -115,13 +115,13 @@ public sealed class MapRoadListTests
     public void Selected_StaysOnTheSameRoad_AndRefreshesWhenNewDataArrives()
     {
         var model = new MapViewModel(Roads);
-        model.Select("B");
+        model.Select("S-2");
         var changed = new List<string?>();
         model.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        model.Update(Snapshot([Risk("B", 61, RiskLevel.High)]));
+        model.Update(Snapshot([Risk("S-2", 61, RiskLevel.High)]));
 
-        Assert.AreEqual("B", model.Selected!.Road.Id);
+        Assert.AreEqual("S-2", model.Selected!.Road.Id);
         Assert.AreEqual("61 · High", model.Selected.RiskText);
         CollectionAssert.Contains(changed, nameof(MapViewModel.Selected));
     }
@@ -143,7 +143,7 @@ public sealed class MapRoadListTests
 
     private static DeviceSnapshot Plow(string id, double longitude, double latitude)
     {
-        var packet = new TelemetryPacket("gps-" + id, "VehicleTelemetryModule", "A", Now, new Dictionary<string, TelemetryValue>
+        var packet = new TelemetryPacket("gps-" + id, "VehicleTelemetryModule", "S-1", Now, new Dictionary<string, TelemetryValue>
         {
             ["vehicle_id"] = new(id, ""),
             ["latitude"] = new(latitude, "°"),
