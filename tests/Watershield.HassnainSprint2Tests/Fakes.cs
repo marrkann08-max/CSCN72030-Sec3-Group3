@@ -2,6 +2,37 @@ using Watershield.Core.Contracts;
 
 namespace Watershield.HassnainSprint2Tests;
 
+// stands in for the WPF dispatcher: posted work just waits in a queue until the test runs it,
+// so we can control exactly when a "UI thread" poll happens
+internal sealed class ManualUiContext : SynchronizationContext
+{
+    private readonly Queue<(SendOrPostCallback Callback, object? State)> queue = new();
+
+    public int Pending
+    {
+        get { lock (queue) return queue.Count; }
+    }
+
+    public override void Post(SendOrPostCallback callback, object? state)
+    {
+        lock (queue) queue.Enqueue((callback, state));
+    }
+
+    public void RunPending()
+    {
+        while (true)
+        {
+            (SendOrPostCallback Callback, object? State) item;
+            lock (queue)
+            {
+                if (queue.Count == 0) return;
+                item = queue.Dequeue();
+            }
+            item.Callback(item.State);
+        }
+    }
+}
+
 // clock we can move by hand so stale checks don't need real waiting
 internal sealed class FakeClock : TimeProvider
 {

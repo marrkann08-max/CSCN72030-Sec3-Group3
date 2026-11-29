@@ -92,6 +92,25 @@ public sealed class SystemManagerTests
         Assert.AreEqual("listener broke", reported?.Message);
     }
 
+    [TestMethod]
+    public async Task UiThreadPollStillQueuedAtStop_DoesNotRunAfterShutdown()
+    {
+        var clock = new FakeClock();
+        var sensor = new FakeSensor(clock, "a");
+        var ui = new ManualUiContext();
+        await using var system = new SystemManager([sensor], ["R1"], new RiskEngine(), TimeSpan.FromSeconds(1), uiContext: ui);
+        int cycles = 0;
+        system.CycleCompleted += _ => cycles++;
+
+        await system.StartAsync();
+        await WaitUntil(() => ui.Pending > 0); // a poll is waiting for the "UI thread"
+        await system.StopAsync();
+        ui.RunPending();                        // the UI thread finally gets to it, after stop
+
+        Assert.AreEqual(0, cycles, "a reading was published after the system stopped");
+        Assert.AreEqual(DeviceStatus.Offline, sensor.Status);
+    }
+
     private static async Task WaitUntil(Func<bool> condition)
     {
         var timeout = DateTime.UtcNow.AddSeconds(5);
