@@ -123,16 +123,24 @@ public sealed class SystemManager : IAsyncDisposable
     {
         if (uiContext is null)
         {
-            PollCycle();
+            PollCycle(token);
             return Task.CompletedTask;
         }
 
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         uiContext.Post(_ =>
         {
+            // the UI thread might only get to this after StopAsync has finished and the
+            // devices are shut down - in that case just drop it, don't poll or publish
+            if (token.IsCancellationRequested)
+            {
+                done.TrySetCanceled(token);
+                return;
+            }
+
             try
             {
-                PollCycle();
+                PollCycle(token);
                 done.SetResult();
             }
             catch (Exception error)
@@ -145,7 +153,7 @@ public sealed class SystemManager : IAsyncDisposable
         return done.Task.WaitAsync(token);
     }
 
-    private void PollCycle()
+    private void PollCycle(CancellationToken token)
     {
         IReadOnlyList<DeviceSnapshot> readings = Telemetry.Poll();
 
@@ -156,6 +164,9 @@ public sealed class SystemManager : IAsyncDisposable
             .ToArray();
 
         var risks = segments.ToDictionary(id => id, id => risk.Evaluate(id, inputs, interval));
+
+        // stop may have been asked for while this poll was running - don't publish after that
+        if (token.IsCancellationRequested) return;
         CycleCompleted?.Invoke(new SystemSnapshot(readings, risks, clock.GetUtcNow()));
     }
 }
