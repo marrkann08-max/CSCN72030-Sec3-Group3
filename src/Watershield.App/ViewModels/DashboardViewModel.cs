@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Collections.ObjectModel;
+using Watershield.Core.Telemetry;
 
 namespace Watershield.App.ViewModels;
 
@@ -10,6 +12,28 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
     public string UserName { get; private set; } = "Preview viewer";
     public bool CanAccessControls { get; private set; }
+
+    public ObservableCollection<DeviceRow> Devices { get; } = [];
+
+    public void ApplySnapshot(SystemSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        foreach (DeviceSnapshot device in snapshot.Devices)
+        {
+            DeviceRow? row = Devices.FirstOrDefault(existing => existing.Id == device.DeviceId);
+            if (row is null)
+            {
+                row = new DeviceRow(device.DeviceId, device.Name, device.Status, device.Quality);
+                row.Update(device);
+                Devices.Add(row);
+            }
+            else
+            {
+                row.Update(device);
+            }
+        }
+    }
 
     public int PageIndex
     {
