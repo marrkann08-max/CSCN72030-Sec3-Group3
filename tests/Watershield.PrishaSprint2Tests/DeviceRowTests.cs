@@ -18,4 +18,21 @@ public sealed class DeviceRowTests
 
         Assert.AreEqual("STALE", row.Status);
     }
+
+    [TestMethod]
+    public void StaleDeviceDisplaysLastValidReadingTime()
+    {
+        var lastValidTimestamp = new DateTimeOffset(2026, 11, 29, 14, 30, 15, TimeSpan.Zero);
+        var row = new DeviceRow(
+            deviceId: "HUM-01",
+            name: "Humidity sensor",
+            deviceStatus: DeviceStatus.Online,
+            quality: TelemetryQuality.Stale,
+            lastValidTimestampUtc: lastValidTimestamp);
+
+        Assert.AreEqual("STALE", row.Status);
+        Assert.AreEqual(
+            lastValidTimestamp.ToLocalTime().ToString("HH:mm:ss"),
+            row.LastValid);
+    }
 }
