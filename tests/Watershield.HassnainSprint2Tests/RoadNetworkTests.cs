@@ -42,6 +42,9 @@ public sealed class RoadNetworkTests
     [DataRow("[[-80.5, 95], [-80.4, 43.5]]", DisplayName = "latitude out of range")]
     [DataRow("[[-80.5, 43.4]]", DisplayName = "only one point")]
     [DataRow("[[\"x\", 43.4], [-80.4, 43.5]]", DisplayName = "text instead of a number")]
+    [DataRow("[[-80.5], [-80.4, 43.5]]", DisplayName = "point missing its latitude")]
+    [DataRow("[[], [-80.4, 43.5]]", DisplayName = "empty point")]
+    [DataRow("[-80.5, 43.4]", DisplayName = "numbers instead of a list of points")]
     public void Load_RejectsBadCoordinates(string coordinates)
     {
         string json = $$"""
