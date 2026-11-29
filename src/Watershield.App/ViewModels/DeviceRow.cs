@@ -11,16 +11,20 @@ public sealed class DeviceRow
         string deviceId,
         string name,
         DeviceStatus deviceStatus,
-        TelemetryQuality quality)
+        TelemetryQuality quality,
+        DateTimeOffset? lastValidTimestampUtc = null)
     {
         Id = deviceId;
         Name = name;
         this.deviceStatus = deviceStatus;
         this.quality = quality;
+        LastValid = lastValidTimestampUtc?.ToLocalTime().ToString("HH:mm:ss")
+            ?? "No valid reading";
     }
 
     public string Id { get; }
     public string Name { get; }
+    public string LastValid { get; }
 
     public string Status => deviceStatus switch
     {
