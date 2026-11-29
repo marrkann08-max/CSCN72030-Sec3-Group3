@@ -1,6 +1,13 @@
 <Window x:Class="Watershield.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="WATERSHIELD" Height="600" Width="1000">
-    <Grid />
+        xmlns:controls="clr-namespace:Watershield.App.Controls"
+        Title="WATERSHIELD" Height="650" Width="900" MinWidth="680" MinHeight="500">
+    <DockPanel Margin="28">
+        <TextBlock DockPanel.Dock="Top" Text="WATERSHIELD · Simulated operator session"
+                   FontSize="16" Margin="0,0,0,18" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <controls:OperatorControlsPanel x:Name="OperatorPanel" />
+        </ScrollViewer>
+    </DockPanel>
 </Window>

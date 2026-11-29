@@ -25,3 +25,13 @@ Keep the control session testable through the existing `IActuator` contract. The
 ## Delivery sequence
 
 Commit risk acceptance tests in a failing state, then commit the implementation after they pass. Repeat for operator control behavior. Run the combined solution tests and build the WPF app before delivery.
+
+## T40 implementation and integration
+
+The WPF app now hosts the reusable operator Controls panel using the existing five controller classes and light-snow scenario files. The panel reviews the device, action, value and effect before confirmation. Cancellation sends no command; invalid values, unavailable devices and unauthorized sessions are rejected. The returned outcome and state are displayed after execution.
+
+The standalone prototype uses the Windows username as its simulated operator identity and an injected permission callback. It does not authenticate a login. During team integration, Naitik's login module supplies the current identity and authorization policy, while the shared telemetry manager supplies the controller instances. Each controller is initialized and sampled once at startup so state-dependent commands, including dispatch, have current feedback.
+
+To demonstrate the panel, run Watershield.App. Cancel a Lower blade command, then confirm it to see DOWN. Set salt to 60 to see success, and try 130 to see rejection. Route, warning-sign and dispatch actions use the existing controllers' own validation. Scenario CSV files and risk configuration are copied into build and publish output.
+
+Verification for this step: the 14 committed operator-control test cases pass unchanged. All 152 solution tests pass, including the 26 risk cases. The WPF app builds, and a separate startup check verified all five loaded controllers, blade cancellation and confirmation, salt acceptance and rejection, route assignment, warning-sign activation and initial dispatch. This check exercised the configured control session without clicking through the confirmation dialog.
