@@ -8,6 +8,24 @@ namespace Watershield.PrishaSprint2Tests;
 public sealed class DeviceRowTests
 {
     [TestMethod]
+    public void DisplaysTelemetryValueWithItsUnit()
+    {
+        var packet = new TelemetryPacket(
+            "HUM-01", "HumiditySensor", "R1", DateTimeOffset.UtcNow,
+            new Dictionary<string, TelemetryValue>
+            {
+                ["relative_humidity"] = new(88d, "%")
+            },
+            TelemetryQuality.Ok);
+
+        var row = new DeviceRow(
+            "HUM-01", "Humidity sensor", DeviceStatus.Online,
+            TelemetryQuality.Ok, latestPacket: packet);
+
+        Assert.AreEqual("relative humidity: 88 %", row.Values);
+    }
+
+    [TestMethod]
     public void OnlineDeviceWithStaleTelemetryDisplaysStale()
     {
         var row = new DeviceRow(
