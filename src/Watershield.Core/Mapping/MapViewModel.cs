@@ -25,6 +25,9 @@ public sealed class MapViewModel : INotifyPropertyChanged
     public SystemSnapshot? Snapshot { get; private set; }
     public VehicleMarker[] Vehicles { get; private set; } = [];
     public string Details { get; private set; } = Prompt;
+    public IReadOnlyList<RoadRow> VisibleRoads { get; } = [];
+    public string RoadFilter { get; set; } = "";
+    public RoadDetails? Selected => null;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
