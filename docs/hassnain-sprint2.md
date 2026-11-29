@@ -26,12 +26,23 @@ Pass the WPF dispatcher's `SynchronizationContext` to `SystemManager` so polling
   - the readings behind it
   - the last service time
   - the 3 nearest plows
-- `LiveMapView` is a reusable WPF control:
-  - roads coloured by risk level (grey means unavailable)
-  - a sensor marker on each road
-  - plow labels at their GPS positions
-  - a details panel for the clicked road
-- `LiveMapWindow` runs the whole loop. For now, MainWindow opens it with **Open live map**.
+- `MapViewModel` also gives the road list (worst risk first, unavailable last) and search by street name or segment ID.
+- `LiveMapView` is a reusable WPF UserControl that follows Prisha's style guide, with `MapTheme.xaml` for its styles. It has:
+  - a searchable road list on the left, with risk chips
+  - a map in the middle:
+    - roads coloured by risk, with unavailable roads dashed so colour isn't the only cue
+    - sensor markers and plow markers
+    - legend chips with counts
+    - zoom with the mouse wheel or the +/−/fit buttons
+    - drag to pan
+    - hover highlight, and a halo and label on the selected road
+  - a details card on the right:
+    - a risk badge with a score bar
+    - a conditions table
+    - the last service time
+    - the nearest plows
+  - keyboard shortcuts: Ctrl+F to search, Esc to clear, + / − / 0 to zoom, and arrow keys in the road list
+- `LiveMapWindow` runs the whole loop. Its header has a scenario switcher (light snow / heavy snow / freezing rain), the "Simulated data — prototype" label and the last update time. Its status bar shows device health and any faulty devices. For now, MainWindow opens it with **Open live map**.
 
 ## Tests
 
