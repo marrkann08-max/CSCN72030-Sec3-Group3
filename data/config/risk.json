@@ -1,0 +1,11 @@
+{
+  "FrictionWeight": 50,
+  "SnowWeight": 30,
+  "SnowSaturationCm": 15,
+  "IceWeight": 35,
+  "FreezingTemperatureC": 0,
+  "IceHumidityPercent": 80,
+  "ElevatedMinimum": 40,
+  "HighMinimum": 60,
+  "CriticalMinimum": 80
+}

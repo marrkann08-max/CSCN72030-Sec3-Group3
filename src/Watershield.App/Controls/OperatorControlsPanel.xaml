@@ -1,0 +1,161 @@
+<UserControl x:Class="Watershield.App.Controls.OperatorControlsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI" Foreground="#142C44">
+    <UserControl.Resources>
+        <Style TargetType="Label">
+            <Setter Property="Foreground" Value="#3B5067" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="0,0,0,8" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#CBD5E1" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#CBD5E1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Field" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
+                            <ScrollViewer x:Name="PART_ContentHost" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Field" Property="BorderBrush" Value="#007B87" />
+                            </Trigger>
+                            <Trigger Property="IsReadOnly" Value="True">
+                                <Setter TargetName="Field" Property="Background" Value="#F2F6FA" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#006C78" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Padding" Value="20,12" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}" CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter RecognizesAccessKey="True" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Background" Value="#005460" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="#142C44" />
+                                <Setter TargetName="ButtonSurface" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Operator controls" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,22" />
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260" />
+                <ColumnDefinition Width="22" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Background="White" CornerRadius="10" BorderBrush="#E0E7EF" BorderThickness="1" Padding="12,18"
+                    VerticalAlignment="Top">
+                <StackPanel>
+                    <Label Content="_Devices" Target="{Binding ElementName=DeviceSelector}" Margin="10,0,0,8" />
+                    <ListBox x:Name="DeviceSelector" BorderThickness="0" Background="Transparent" Foreground="#142C44"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="DeviceChanged">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Margin" Value="0,0,0,6" />
+                                <Setter Property="Padding" Value="12" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Tile" Padding="{TemplateBinding Padding}" CornerRadius="6"
+                                                    Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Tile" Property="Background" Value="#E8F4F4" />
+                                                    <Setter TargetName="Tile" Property="BorderBrush" Value="#A9D5D7" />
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Tile" Property="BorderBrush" Value="#A9D5D7" />
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                    <Setter TargetName="Tile" Property="BorderBrush" Value="#006C78" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Device.Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Device.DeviceId}" FontSize="14" Foreground="#586D80" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+            <StackPanel Grid.Column="2">
+                <Border Background="White" CornerRadius="10" BorderBrush="#E0E7EF" BorderThickness="1" Padding="26">
+                    <StackPanel>
+                        <TextBlock x:Name="SelectedDeviceName" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,22">
+                            <TextBlock x:Name="SelectedDeviceId" FontSize="14" Foreground="#586D80" />
+                            <TextBlock Text=" · " Foreground="#586D80" />
+                            <TextBlock x:Name="DeviceStatusText" FontSize="14" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <Label Content="_Action" Target="{Binding ElementName=ActionSelector}" />
+                        <ComboBox x:Name="ActionSelector" DisplayMemberPath="Label" SelectionChanged="ActionChanged" />
+                        <Label Content="_Value" Target="{Binding ElementName=ParameterInput}" Margin="0,20,0,0" />
+                        <TextBox x:Name="ParameterInput" />
+                        <TextBlock x:Name="ValueHint" FontSize="14" Foreground="#586D80" TextWrapping="Wrap" Margin="0,9,0,0" />
+                        <Button x:Name="SendButton" Content="_Review command" Click="SendCommand" HorizontalAlignment="Left"
+                                Margin="0,24,0,0" IsEnabled="False" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="FeedbackPanel" Background="#EAF0F7" BorderBrush="#D8E2ED" BorderThickness="1"
+                        CornerRadius="8" Padding="18" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Command result" FontSize="14" FontWeight="SemiBold" Foreground="#3B5067" Margin="0,0,0,6" />
+                        <TextBlock x:Name="Feedback" Text="No command sent for this device." TextWrapping="Wrap"
+                                   FontSize="16" LineHeight="24" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>
