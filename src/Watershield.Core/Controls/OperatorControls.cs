@@ -18,7 +18,16 @@ public sealed class OperatorControls
         this.clock = clock ?? TimeProvider.System;
     }
 
+    public event Action<ControlRequest, string, ControlFeedback>? Completed;
+
     public ControlFeedback Submit(ControlRequest request, string user, Func<string, bool> confirm)
+    {
+        ControlFeedback feedback = SubmitCore(request, user, confirm);
+        Completed?.Invoke(request, user, feedback);
+        return feedback;
+    }
+
+    private ControlFeedback SubmitCore(ControlRequest request, string user, Func<string, bool> confirm)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Device);
