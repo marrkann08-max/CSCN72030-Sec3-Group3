@@ -45,6 +45,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = ViewModel;
         ViewModel.SetSession(user, canControl(user, ""));
+        ControlsTab.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(DashboardViewModel.CanAccessControls))
+        {
+            Source = ViewModel,
+            Converter = new System.Windows.Controls.BooleanToVisibilityConverter()
+        });
         PollingText.Text = $"Polling every {PollingInterval.TotalSeconds:0} s";
         Loaded += async (_, _) => await StartScenarioAsync("light-snow");
         Closing += OnClosing;

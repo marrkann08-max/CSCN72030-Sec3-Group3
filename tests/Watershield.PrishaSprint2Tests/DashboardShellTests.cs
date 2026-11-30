@@ -51,7 +51,7 @@ public sealed class DashboardShellTests
                 window.ViewModel.PageIndex = 1;
                 window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 window.UpdateLayout();
-                
+
                 root.Measure(new Size(width, height));
                 root.Arrange(new Rect(0, 0, width, height));
                 root.UpdateLayout();
@@ -67,7 +67,7 @@ public sealed class DashboardShellTests
                 window.ViewModel.PageIndex = 3;
                 window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 window.UpdateLayout();
-                
+
                 root.Measure(new Size(width, height));
                 root.Arrange(new Rect(0, 0, width, height));
                 root.UpdateLayout();
