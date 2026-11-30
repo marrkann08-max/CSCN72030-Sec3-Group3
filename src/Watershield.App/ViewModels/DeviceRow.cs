@@ -33,6 +33,8 @@ public sealed class DeviceRow : INotifyPropertyChanged
     public string Name { get; private set; }
     public string LastValid { get; private set; }
     public string Values { get; private set; }
+    public string Age { get; private set; } = "—";
+    public string Error { get; private set; } = "No current error";
     public IReadOnlyList<TelemetryPacket> History { get; private set; } = [];
 
     public void Update(DeviceSnapshot snapshot)
@@ -46,6 +48,12 @@ public sealed class DeviceRow : INotifyPropertyChanged
         Name = snapshot.Name;
         deviceStatus = snapshot.Status;
         quality = snapshot.Quality;
+        Age = snapshot.AgeSeconds is { } seconds
+            ? seconds.ToString("F1", CultureInfo.InvariantCulture) + " s"
+            : "—";
+        Error = string.IsNullOrWhiteSpace(snapshot.Error)
+            ? "No current error"
+            : snapshot.Error;
         History = snapshot.History.TakeLast(20).ToArray();
         Values = snapshot.LatestPacket is { } packet ? FormatValues(packet) : "No reading";
         LastValid = snapshot.History
