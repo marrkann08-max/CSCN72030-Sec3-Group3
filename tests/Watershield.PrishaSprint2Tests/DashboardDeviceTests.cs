@@ -10,6 +10,40 @@ namespace Watershield.PrishaSprint2Tests;
 public sealed class DashboardDeviceTests
 {
     [TestMethod]
+    public void SelectedDeviceHistoryShowsOnlyTheLatestTwentyReadings()
+    {
+        var model = new DashboardViewModel();
+        SystemSnapshot snapshot = Snapshot(88);
+        TelemetryPacket template = snapshot.Devices[0].LatestPacket!;
+        TelemetryPacket[] readings = Enumerable.Range(0, 25)
+            .Select(index => template with
+            {
+                TimestampUtc = template.TimestampUtc.AddSeconds(index),
+                Values = new Dictionary<string, TelemetryValue>
+                {
+                    ["relative_humidity"] = new(50d + index, "%")
+                }
+            })
+            .ToArray();
+
+        DeviceSnapshot device = snapshot.Devices[0] with
+        {
+            LatestPacket = readings[^1],
+            History = readings
+        };
+
+        model.ApplySnapshot(snapshot with { Devices = [device] });
+
+        Assert.HasCount(20, model.History);
+        Assert.AreEqual("relative humidity: 55 %", model.History[0].Values);
+        Assert.AreEqual("relative humidity: 74 %", model.History[^1].Values);
+        Assert.AreEqual(
+            readings[5].TimestampUtc.ToLocalTime().ToString("HH:mm:ss"),
+            model.History[0].Time);
+        Assert.AreEqual("Ok", model.History[^1].Quality);
+    }
+
+    [TestMethod]
     public void KeepsTheSelectedDeviceWhenSnapshotsAreRefreshed()
     {
         var model = new DashboardViewModel();
