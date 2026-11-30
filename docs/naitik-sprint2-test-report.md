@@ -39,3 +39,14 @@ Existing teammate MSTest style-analyzer warnings appeared in the combined run. N
 GitHub's connected application rejected repository writes with HTTP 403, so these changes were prepared and committed locally on `naitik/sprint2-tdd`. Main and teammate remote branches remain unchanged. The local branch is based on the exact upstream main commit, and an export of the commit series preserves the test-first sequence for application to a normal clone.
 
 Before merge: run the standard commands in `naitik-sprint2.md` with package access, complete the interactive demo rehearsal, push the feature branch, and obtain another team member's PR review as required by REQ-NFR-012.
+
+
+## Combined integration verification after Adil’s merge
+
+Resolved the conflict with main at `a324a2c`, retaining authenticated control permissions, acknowledgement permissions, SystemStarted logging bindings and Adil’s alarm updates. Removed the duplicate Alarm Centre button introduced by the automatic XAML merge.
+
+Normal restore/build/test now succeeds using the declared Microsoft.Data.Sqlite **8.0.22** package, without the external verification override described above. The earlier dependency limitation is resolved for this run. All **250** tests pass (108 device, 14 Muhammad, 37 Naitik Sprint 1, 50 Hassnain Sprint 2, 41 Naitik Sprint 2).
+
+The new WpfSessionIntegrationTests case starts the real window with a temporary SQLite database and an authenticated Administrator. It checks blade command feedback, a live heavy-snow Critical alarm, authorized acknowledgement, stored Telemetry/Risk/Command/Alarm/Audit records read through a new repository connection, one Alarm Centre button, rejection after logout, and shared-device shutdown. Existing WPF permission cases cover all four roles. No personal application database or user accounts are changed by these tests.
+
+The integration resolution is prepared locally for a merge commit and push to the existing PR branch; remote PR approval and merge remain pending until that update is published.
