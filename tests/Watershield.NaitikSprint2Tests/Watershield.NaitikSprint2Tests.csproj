@@ -26,4 +26,7 @@
         <ProjectReference
             Include="../../src/Watershield.App/Watershield.App.csproj" />
     </ItemGroup>
+    <ItemGroup>
+        <None Include="../../data/scenarios/**/*.csv" Link="data/scenarios/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
 </Project>

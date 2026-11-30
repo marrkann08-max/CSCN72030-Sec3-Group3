@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Watershield.App.History;
 using Watershield.Core.Contracts;
+using Watershield.Core.Alarms;
 using Watershield.Core.History;
 using Watershield.Core.Risk;
 using Watershield.Core.Security;
@@ -359,6 +360,58 @@ public sealed class NaitikTests
     }
 
     [TestMethod]
+    public async Task AlarmTransitionsPersistAsSeparateRecords()
+    {
+        using var store = new Store();
+
+        await using var logger =
+            new EventLogger(store.Repository);
+
+        var manager = new AlarmManager(_ => true);
+
+        manager.Changed += change => logger.Log(
+            change.Alarm.Source,
+            "Alarm",
+            change.Alarm.Severity.ToString(),
+            change.User,
+            change.Transition,
+            change);
+
+        manager.Update(new(
+            [],
+            new Dictionary<string, RiskAssessment>
+            {
+                ["R-01"] = new(
+                    "R-01", 90, RiskLevel.Critical,
+                    new Dictionary<string, TelemetryValue>(),
+                    DateTimeOffset.UtcNow)
+            },
+            DateTimeOffset.UtcNow));
+
+        manager.Acknowledge(
+            manager.GetAll().Single().Id, "Adil");
+
+        using var timeout = new CancellationTokenSource(
+            TimeSpan.FromSeconds(10));
+
+        await logger.FlushAsync(timeout.Token);
+
+        var rows = store.Repository.Query(
+            new HistoryFilter(
+                DateTimeOffset.UtcNow.AddMinutes(-1),
+                DateTimeOffset.UtcNow.AddMinutes(1),
+                Type: "Alarm"),
+            0, 100);
+
+        Assert.HasCount(2, rows);
+
+        Assert.IsTrue(rows.Any(row =>
+            row.User == "Adil"
+            && row.Message == "Acknowledged"));
+    }
+
+
+    [TestMethod]
     public async Task HistoryViewModelPagesAndReportsNoResults()
     {
         using var store = new Store();
@@ -394,4 +447,61 @@ public sealed class NaitikTests
 
         Assert.HasCount(100, model.Rows);
     }
+    [TestMethod]
+    public async Task SharedDevicesPermissionsCommandsAndHistoryWorkTogether()
+    {
+        using var store = new Store();
+        await using var logger = new EventLogger(store.Repository);
+        var auth = await Administrator(store, logger);
+        await auth.CreateUserAsync("crew", "Another-demo-password!", UserRole.FieldCrew);
+        var devices = Watershield.Devices.Muhammad.DeviceFactory.Create(
+            Path.Combine(AppContext.BaseDirectory, "data", "scenarios", "light-snow"), "R-01", ["R-01"]);
+        await using var system = new Watershield.Core.Telemetry.SystemManager(
+            devices, ["R-01"], new Watershield.Core.Risk.RiskEngine(), TimeSpan.FromSeconds(30));
+        using var bindings = new EventLogBindings(logger);
+        bindings.Attach(system);
+        var firstCycle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        system.CycleCompleted += _ => firstCycle.TrySetResult();
+        await system.StartAsync();
+        await firstCycle.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var controls = new Watershield.Core.Controls.OperatorControls((actor, _) => auth.Can(actor, Permission.Control));
+        bindings.Attach(controls);
+        var request = new Watershield.Core.Controls.ControlRequest(
+            (IActuator)devices.Single(device => device.DeviceId == "sign"), "SetMessage", "ICY ROAD AHEAD", "Warn road users");
+        Assert.IsTrue(await auth.LoginAsync("crew", "Another-demo-password!"));
+        Assert.AreEqual(CommandOutcome.Rejected, controls.Submit(request, "crew", _ => true).Result!.Outcome);
+        Assert.IsTrue(await auth.LoginAsync("admin", "Strong-demo-password!"));
+        Assert.IsTrue(controls.Submit(request, "admin", _ => false).Cancelled);
+        Assert.AreEqual(CommandOutcome.Success, controls.Submit(request, "admin", _ => true).Result!.Outcome);
+        await system.StopAsync();
+        await logger.FlushAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        var recent = new HistoryFilter(DateTimeOffset.UtcNow.AddMinutes(-2), DateTimeOffset.UtcNow.AddMinutes(1));
+        Assert.HasCount(13, store.Repository.Query(recent with { Type = "Telemetry" }, 0, 100));
+        Assert.HasCount(1, store.Repository.Query(recent with { Type = "Risk" }, 0, 100));
+        var commands = store.Repository.Query(recent with { Type = "Command" }, 0, 100);
+        Assert.HasCount(3, commands);
+        Assert.AreEqual("crew", commands.Single(row => row.Severity == "Warning").User);
+    }
+
+    [TestMethod]
+    public async Task BootstrapIsAtomicAcrossRepositoryConnections()
+    {
+        using var store = new Store();
+        var results = await Task.WhenAll(
+            Task.Run(() => store.Repository.TryBootstrap(new("admin-a", "hash-a", "Administrator"))),
+            Task.Run(() => store.Repository.TryBootstrap(new("admin-b", "hash-b", "Administrator"))));
+        Assert.AreEqual(1, results.Count(created => created));
+        Assert.IsTrue(store.Repository.HasUsers());
+    }
+
+    [TestMethod]
+    public void InvalidHistoryRangesAndPageSizesAreRejected()
+    {
+        using var store = new Store();
+        Assert.ThrowsExactly<ArgumentException>(() => store.Repository.Query(Filter, -1, 100));
+        Assert.ThrowsExactly<ArgumentException>(() => store.Repository.Query(Filter, 0, 0));
+        Assert.ThrowsExactly<ArgumentException>(() => store.Repository.Query(Filter, 0, 1001));
+        Assert.ThrowsExactly<ArgumentException>(() => store.Repository.Query(Filter with { FromUtc = Time.AddDays(2) }, 0, 100));
+    }
+
 }

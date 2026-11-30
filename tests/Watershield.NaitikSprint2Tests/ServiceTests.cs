@@ -15,6 +15,12 @@ namespace Watershield.NaitikSprint2Tests;
 [TestClass]
 public sealed class ServiceTests
 {
+    [TestMethod]
+    [DataRow("2026-01-15T12:00:00Z", "2026-01-15 07:00:00 -05:00")]
+    [DataRow("2026-07-15T12:00:00Z", "2026-07-15 08:00:00 -04:00")]
+    public void HistoryDisplaysEasternTimeWithDaylightSaving(string utc, string expected) =>
+        Assert.AreEqual(expected, HistoryDisplay.FormatTimestamp(DateTimeOffset.Parse(utc)));
+
     private sealed class Store : IEventRepository
     {
         public ConcurrentQueue<EventRecord> Events { get; } = new();
