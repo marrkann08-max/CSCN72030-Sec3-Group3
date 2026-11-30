@@ -17,6 +17,8 @@ public sealed class EventLogger : IAsyncDisposable
 
     public int Pending => Volatile.Read(ref pending);
 
+    public string Status { get; private set; } = "";
+
     public event Action<string>? StatusChanged;
 
     public EventLogger(IEventRepository repository)
@@ -42,7 +44,7 @@ public sealed class EventLogger : IAsyncDisposable
 
         Interlocked.Decrement(ref pending);
 
-        StatusChanged?.Invoke(
+        ReportStatus(
             "Logging queue is full or closed. "
             + "This event was not accepted.");
 
@@ -62,7 +64,7 @@ public sealed class EventLogger : IAsyncDisposable
                 operation();
 
                 if (warned)
-                    StatusChanged?.Invoke(
+                    ReportStatus(
                         "Database connection restored.");
 
                 return;
@@ -73,7 +75,7 @@ public sealed class EventLogger : IAsyncDisposable
                     or UnauthorizedAccessException)
             {
                 if (!warned)
-                    StatusChanged?.Invoke(
+                    ReportStatus(
                         "Database unavailable. Events remain "
                         + "queued and will be retried.");
 
@@ -112,6 +114,20 @@ public sealed class EventLogger : IAsyncDisposable
                 await worker;
 
             await Task.Delay(20, cancellationToken);
+        }
+
+        if (worker.IsFaulted)
+            await worker;
+    }
+
+    private void ReportStatus(string message)
+    {
+        Status = message;
+        if (StatusChanged is not { } handlers) return;
+        foreach (Action<string> handler in handlers.GetInvocationList())
+        {
+            try { handler(message); }
+            catch (Exception) { /* A failed status display must not stop persistence. */ }
         }
     }
 

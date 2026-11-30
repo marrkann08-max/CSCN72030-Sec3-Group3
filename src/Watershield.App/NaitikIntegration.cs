@@ -22,6 +22,7 @@ public partial class MainWindow
                 _ = Dispatcher.BeginInvoke(() => LoggingStatus.Text = message);
         }
         logger.StatusChanged += ReportStatus;
+        ReportStatus(logger.Status);
         Closed += (_, _) =>
         {
             SystemStarted -= logBindings.Attach;

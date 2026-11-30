@@ -35,44 +35,37 @@ public sealed class HistoryService
         return Task.Run(() =>
         {
             auth.Require(Permission.History);
+            if (filter.FromUtc > filter.ToUtc)
+                throw new ArgumentException("Check the date range.");
             int count = 0;
-
-            using var writer = new StreamWriter(
-                path, false, new UTF8Encoding(true));
-
-            writer.WriteLine(
-                "Id,TimestampUtc,Source,Type,"
-                + "Severity,User,Message,Payload");
-
-            var bounded = filter with
+            string destination = Path.GetFullPath(path);
+            string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
             {
-                ToUtc = filter.ToUtc > DateTimeOffset.UtcNow
-                    ? DateTimeOffset.UtcNow
-                    : filter.ToUtc
-            };
-
-            repository.Visit(bounded, row =>
-            {
-                auth.Require(Permission.History);
-
-                writer.WriteLine(string.Join(
-                    ",",
-                    new[]
+                using (var writer = new StreamWriter(temporary, false, new UTF8Encoding(true)))
+                {
+                    writer.WriteLine("Id,TimestampUtc,Source,Type,Severity,User,Message,Payload");
+                    repository.Visit(filter, row =>
                     {
-                        row.Id,
-                        row.TimestampUtc.ToString("O"),
-                        row.Source,
-                        row.Type,
-                        row.Severity,
-                        row.User,
-                        row.Message,
-                        row.Payload
-                    }.Select(Cell)));
+                        auth.Require(Permission.History);
+                        writer.WriteLine(string.Join(",", new[]
+                        {
+                            row.Id, row.TimestampUtc.ToString("O"),
+                            row.Source, row.Type, row.Severity,
+                            row.User, row.Message, row.Payload
+                        }.Select(Cell)));
 
-                count++;
-            });
-
-            return count;
+                        count++;
+                    });
+                }
+                auth.Require(Permission.History);
+                File.Move(temporary, destination, overwrite: true);
+                return count;
+            }
+            finally
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
         });
     }
 

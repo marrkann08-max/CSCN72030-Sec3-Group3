@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Watershield.Core.Alarms;
 using Watershield.Core.Contracts;
