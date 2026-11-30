@@ -1,0 +1,18 @@
+  Determining projects to restore...
+  Restored <repo>\src\Watershield.App\Watershield.App.csproj (in 159 ms).
+  Restored <repo>\src\Watershield.Devices\Watershield.Devices.csproj (in 158 ms).
+  Restored <repo>\src\Watershield.Core\Watershield.Core.csproj (in 150 ms).
+  Restored <repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj (in 599 ms).
+  Watershield.Core -> <repo>\src\Watershield.Core\bin\Release\net8.0\Watershield.Core.dll
+  Watershield.Devices -> <repo>\src\Watershield.Devices\bin\Release\net8.0\Watershield.Devices.dll
+  Watershield.App -> <repo>\src\Watershield.App\bin\Release\net8.0-windows\Watershield.App.dll
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(2,17): error CS0234: The type or namespace name 'Data' does not exist in the namespace 'Microsoft' (are you missing an assembly reference?) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(4,23): error CS0234: The type or namespace name 'History' does not exist in the namespace 'Watershield.App' (are you missing an assembly reference?) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(6,24): error CS0234: The type or namespace name 'History' does not exist in the namespace 'Watershield.Core' (are you missing an assembly reference?) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(8,24): error CS0234: The type or namespace name 'Security' does not exist in the namespace 'Watershield.Core' (are you missing an assembly reference?) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(41,20): error CS0246: The type or namespace name 'HistoryFilter' could not be found (are you missing a using directive or an assembly reference?) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(44,20): error CS0246: The type or namespace name 'EventRecord' could not be found (are you missing a using directive or an assembly reference?) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(52,22): error CS0246: The type or namespace name 'EventLogger' could not be found (are you missing a using directive or an assembly reference?) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(51,31): error CS0246: The type or namespace name 'AuthService' could not be found (are you missing a using directive or an assembly reference?) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(15,26): error CS0246: The type or namespace name 'SqliteConnection' could not be found (are you missing a using directive or an assembly reference?) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(17,16): error CS0246: The type or namespace name 'SqliteEventRepository' could not be found (are you missing a using directive or an assembly reference?) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]

@@ -1,0 +1,10 @@
+CSC : warning MSTEST0001: Explicitly enable or disable tests parallelization (https://learn.microsoft.com/dotnet/core/testing/mstest-analyzers/mstest0001) [<verification>\Verification.csproj]
+  Verification -> <verification>\bin\Release\net8.0\Verification.dll
+Test run for <verification>\bin\Release\net8.0\Verification.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+Results File: <verification>\TestResults\services-green.trx
+
+Passed!  - Failed:     0, Passed:    23, Skipped:     0, Total:    23, Duration: 2 s - Verification.dll (net8.0)

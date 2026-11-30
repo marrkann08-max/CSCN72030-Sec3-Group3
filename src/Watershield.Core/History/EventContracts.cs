@@ -25,4 +25,3 @@ public interface IEventRepository
     bool TryBootstrap(StoredUser administrator);
     void AddUser(StoredUser user);
 }
-
