@@ -17,7 +17,7 @@ Run these checks against the combined application after the team's modules are c
 ## Connection points
 
 - `SystemManager.CycleCompleted` is connected to `AlarmCentreWindow.Update` for every two-second snapshot.
-- `MainWindow(string user, Func<string, bool> canAcknowledge)` accepts the authenticated identity and permission check. The default preview constructor denies acknowledgements.
+- `MainWindow` receives the authenticated username, control permission callback and acknowledgement permission callback from the login startup path.
 - `MainWindow.AlarmChanged` forwards `AlarmManager.Changed` events for Naitik's persistent `EventLogger` integration.
 
-The current application does not have an authenticated login/session provider or persistent alarm event logger. The default preview path therefore denies acknowledgement, and restart persistence remains dependent on the logger integration. These are team connection tasks; the alarm module retains transitions in memory for the running session.
+The combined application now supplies authenticated permissions and logs alarm transitions through Naitik’s EventLogBindings and EventLogger to SQLite. Verify raise, acknowledgement and clear records after restart; the alarm list itself remains an in-memory view for the current session.

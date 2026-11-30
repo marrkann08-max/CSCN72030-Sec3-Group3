@@ -1,0 +1,58 @@
+  Determining projects to restore...
+  Restored <repo>\tests\Watershield.DeviceTests\Watershield.DeviceTests.csproj (in 1.11 sec).
+  Restored <repo>\tests\Watershield.HassnainSprint2Tests\Watershield.HassnainSprint2Tests.csproj (in 1.11 sec).
+  Restored <repo>\tests\Watershield.NaitikTests\Watershield.NaitikTests.csproj (in 1.17 sec).
+  Restored <repo>\tests\Watershield.MuhammadTests\Watershield.MuhammadTests.csproj (in 2.46 sec).
+  4 of 8 projects are up-to-date for restore.
+  Watershield.Core -> <repo>\src\Watershield.Core\bin\Release\net8.0\Watershield.Core.dll
+  Watershield.Devices -> <repo>\src\Watershield.Devices\bin\Release\net8.0\Watershield.Devices.dll
+<repo>\tests\Watershield.DeviceTests\Adilbhai\SaltSpreaderControllerTests.cs(95,13): warning MSTEST0037: Use 'Assert.IsEmpty' instead of 'Assert.AreEqual' (https://learn.microsoft.com/dotnet/core/testing/mstest-analyzers/mstest0037) [<repo>\tests\Watershield.DeviceTests\Watershield.DeviceTests.csproj]
+<repo>\tests\Watershield.DeviceTests\Keshav\OperatorControlsTests.cs(23,9): warning MSTEST0037: Use 'Assert.IsEmpty' instead of 'Assert.AreEqual' (https://learn.microsoft.com/dotnet/core/testing/mstest-analyzers/mstest0037) [<repo>\tests\Watershield.DeviceTests\Watershield.DeviceTests.csproj]
+<repo>\tests\Watershield.DeviceTests\Keshav\RiskEngineTests.cs(21,9): warning MSTEST0037: Use 'Assert.HasCount' instead of 'Assert.AreEqual' (https://learn.microsoft.com/dotnet/core/testing/mstest-analyzers/mstest0037) [<repo>\tests\Watershield.DeviceTests\Watershield.DeviceTests.csproj]
+  Watershield.DeviceTests -> <repo>\tests\Watershield.DeviceTests\bin\Release\net8.0\Watershield.DeviceTests.dll
+Test run for <repo>\tests\Watershield.DeviceTests\bin\Release\net8.0\Watershield.DeviceTests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+Results File: <repo>\tests\Watershield.DeviceTests\TestResults\sprint2-verification_net8.0_20261129211523.trx
+
+Passed!  - Failed:     0, Passed:   108, Skipped:     0, Total:   108, Duration: 507 ms - Watershield.DeviceTests.dll (net8.0)
+  Watershield.MuhammadTests -> <repo>\tests\Watershield.MuhammadTests\bin\Release\net8.0\Watershield.MuhammadTests.dll
+Test run for <repo>\tests\Watershield.MuhammadTests\bin\Release\net8.0\Watershield.MuhammadTests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+Results File: <repo>\tests\Watershield.MuhammadTests\TestResults\sprint2-verification_net8.0_20261129211530.trx
+
+Passed!  - Failed:     0, Passed:    14, Skipped:     0, Total:    14, Duration: 110 ms - Watershield.MuhammadTests.dll (net8.0)
+  Watershield.NaitikTests -> <repo>\tests\Watershield.NaitikTests\bin\Release\net8.0\Watershield.NaitikTests.dll
+Test run for <repo>\tests\Watershield.NaitikTests\bin\Release\net8.0\Watershield.NaitikTests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+Results File: <repo>\tests\Watershield.NaitikTests\TestResults\sprint2-verification_net8.0_20261129211536.trx
+
+Passed!  - Failed:     0, Passed:    37, Skipped:     0, Total:    37, Duration: 148 ms - Watershield.NaitikTests.dll (net8.0)
+  Watershield.HassnainSprint2Tests -> <repo>\tests\Watershield.HassnainSprint2Tests\bin\Release\net8.0\Watershield.HassnainSprint2Tests.dll
+Test run for <repo>\tests\Watershield.HassnainSprint2Tests\bin\Release\net8.0\Watershield.HassnainSprint2Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+Results File: <repo>\tests\Watershield.HassnainSprint2Tests\TestResults\sprint2-verification_net8.0_20261129211543.trx
+
+Passed!  - Failed:     0, Passed:    50, Skipped:     0, Total:    50, Duration: 1 s - Watershield.HassnainSprint2Tests.dll (net8.0)
+  Watershield.App -> <repo>\src\Watershield.App\bin\Release\net8.0-windows\Watershield.App.dll
+<repo>\tests\Watershield.NaitikSprint2Tests\NaitikTests.cs(334,13): warning MSTEST0037: Use 'Assert.HasCount' instead of 'Assert.AreEqual' (https://learn.microsoft.com/dotnet/core/testing/mstest-analyzers/mstest0037) [<repo>\tests\Watershield.NaitikSprint2Tests\Watershield.NaitikSprint2Tests.csproj]
+  Watershield.NaitikSprint2Tests -> <repo>\tests\Watershield.NaitikSprint2Tests\bin\Release\net8.0-windows\Watershield.NaitikSprint2Tests.dll
+Test run for <repo>\tests\Watershield.NaitikSprint2Tests\bin\Release\net8.0-windows\Watershield.NaitikSprint2Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+Results File: <repo>\tests\Watershield.NaitikSprint2Tests\TestResults\sprint2-verification_net8.0_20261129211602.trx
+
+Passed!  - Failed:     0, Passed:    31, Skipped:     0, Total:    31, Duration: 6 s - Watershield.NaitikSprint2Tests.dll (net8.0)

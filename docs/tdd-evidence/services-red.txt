@@ -1,0 +1,55 @@
+  Determining projects to restore...
+  Restored <verification>\Verification.csproj (in 422 ms).
+CSC : warning MSTEST0001: Explicitly enable or disable tests parallelization (https://learn.microsoft.com/dotnet/core/testing/mstest-analyzers/mstest0001) [<verification>\Verification.csproj]
+  Verification -> <verification>\bin\Release\net8.0\Verification.dll
+Test run for <verification>\bin\Release\net8.0\Verification.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+  Failed BrokenStatusObserverCannotStopPersistence [51 ms]
+  Error Message:
+   Test method Watershield.NaitikSprint2Tests.ServiceTests.BrokenStatusObserverCannotStopPersistence threw exception:
+System.InvalidOperationException: UI observer failed
+  Stack Trace:
+     at Watershield.NaitikSprint2Tests.ServiceTests.<>c.<BrokenStatusObserverCannotStopPersistence>b__9_0(String _) in <repo>\tests\Watershield.NaitikSprint2Tests\ServiceTests.cs:line 124
+   at Watershield.Core.History.EventLogger.Retry(Action operation) in <repo>\src\Watershield.Core\History\EventLogger.cs:line 76
+   at Watershield.Core.History.EventLogger.WriteLoop() in <repo>\src\Watershield.Core\History\EventLogger.cs:line 96
+   at Watershield.Core.History.EventLogger.WriteLoop() in <repo>\src\Watershield.Core\History\EventLogger.cs:line 93
+   at Watershield.Core.History.EventLogger.DisposeAsync() in <repo>\src\Watershield.Core\History\EventLogger.cs:line 124
+   at Watershield.NaitikSprint2Tests.ServiceTests.BrokenStatusObserverCannotStopPersistence() in <repo>\tests\Watershield.NaitikSprint2Tests\ServiceTests.cs:line 127
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo.ExecuteInternalAsync(Object[] arguments, CancellationTokenSource timeoutTokenSource) in /_/src/Adapter/MSTestAdapter.PlatformServices/Execution/TestMethodInfo.cs:line 407
+
+  Failed FutureOnlyExportProducesHeaderAndPreservesTheChosenRange [141 ms]
+  Error Message:
+   Test method Watershield.NaitikSprint2Tests.ServiceTests.FutureOnlyExportProducesHeaderAndPreservesTheChosenRange threw exception:
+System.ArgumentException: Invalid filter
+  Stack Trace:
+     at Watershield.NaitikSprint2Tests.ServiceTests.Store.Visit(HistoryFilter filter, Action`1 read) in <repo>\tests\Watershield.NaitikSprint2Tests\ServiceTests.cs:line 39
+   at Watershield.Core.History.HistoryService.<>c__DisplayClass4_0.<ExportAsync>b__0() in <repo>\src\Watershield.Core\History\HistoryService.cs:line 54
+   at System.Threading.Tasks.Task`1.InnerInvoke()
+   at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Watershield.NaitikSprint2Tests.ServiceTests.FutureOnlyExportProducesHeaderAndPreservesTheChosenRange() in <repo>\tests\Watershield.NaitikSprint2Tests\ServiceTests.cs:line 152
+   at Watershield.NaitikSprint2Tests.ServiceTests.FutureOnlyExportProducesHeaderAndPreservesTheChosenRange() in <repo>\tests\Watershield.NaitikSprint2Tests\ServiceTests.cs:line 155
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo.ExecuteInternalAsync(Object[] arguments, CancellationTokenSource timeoutTokenSource) in /_/src/Adapter/MSTestAdapter.PlatformServices/Execution/TestMethodInfo.cs:line 407
+
+  Failed FailedExportPreservesTheExistingFile [165 ms]
+  Error Message:
+   Assert.AreEqual failed. Expected string length 15 but was 59. 'expected' expression: '"Existing report"', 'actual' expression: 'await File.ReadAllTextAsync(path)'.
+Expected: "Existing report"
+But was:  "Id,TimestampUtc,Source,Type,Severity,U..."
+-----------^
+  Stack Trace:
+     at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ThrowAssertAreEqualFailed(Object expected, Object actual, String userMessage) in /_/src/TestFramework/TestFramework/Assertions/Assert.AreEqual.cs:line 665
+   at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.AreEqual[T](T expected, T actual, IEqualityComparer`1 comparer, String message, String expectedExpression, String actualExpression) in /_/src/TestFramework/TestFramework/Assertions/Assert.AreEqual.cs:line 492
+   at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.AreEqual[T](T expected, T actual, String message, String expectedExpression, String actualExpression) in /_/src/TestFramework/TestFramework/Assertions/Assert.AreEqual.cs:line 405
+   at Watershield.NaitikSprint2Tests.ServiceTests.FailedExportPreservesTheExistingFile() in <repo>\tests\Watershield.NaitikSprint2Tests\ServiceTests.cs:line 169
+   at Watershield.NaitikSprint2Tests.ServiceTests.FailedExportPreservesTheExistingFile() in <repo>\tests\Watershield.NaitikSprint2Tests\ServiceTests.cs:line 171
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo.ExecuteInternalAsync(Object[] arguments, CancellationTokenSource timeoutTokenSource) in /_/src/Adapter/MSTestAdapter.PlatformServices/Execution/TestMethodInfo.cs:line 407
+Results File: <verification>\TestResults\services-red.trx
+
+Failed!  - Failed:     3, Passed:    20, Skipped:     0, Total:    23, Duration: 1 s - Verification.dll (net8.0)

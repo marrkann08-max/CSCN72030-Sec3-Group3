@@ -24,6 +24,7 @@ public partial class MainWindow : Window
 
     private readonly string dataFolder = Path.Combine(AppContext.BaseDirectory, "data");
     private readonly string authenticatedUser;
+    private readonly Func<string, string, bool> canControl;
     private readonly Func<string, bool> canAcknowledge;
     private readonly AlarmManager alarmManager;
     private AlarmCentreWindow? alarmCentre;
@@ -32,14 +33,15 @@ public partial class MainWindow : Window
     private bool closingAfterShutdown, switching;
     private readonly SemaphoreSlim sessionGate = new(1, 1);
 
-    public MainWindow() : this(Environment.UserName, _ => false) { }
-
-    public MainWindow(string user, Func<string, bool>? canAcknowledge = null)
+    public MainWindow(string user, Func<string, string, bool> canControl,
+        Func<string, bool>? canAcknowledge = null)
     {
         authenticatedUser = user;
+        this.canControl = canControl;
         this.canAcknowledge = canAcknowledge ?? (_ => false);
         alarmManager = new AlarmManager(this.canAcknowledge);
         InitializeComponent();
+        ControlsTab.Visibility = canControl(user, "") ? Visibility.Visible : Visibility.Collapsed;
         PollingText.Text = $"Polling every {PollingInterval.TotalSeconds:0} s";
         Loaded += async (_, _) => await StartScenarioAsync("light-snow");
         Closing += OnClosing;
@@ -72,8 +74,8 @@ public partial class MainWindow : Window
             var devices = DeviceFactory.Create(Path.Combine(dataFolder, "scenarios", scenario), roads[0].Id, roads.Select(road => road.Id));
             ControlTarget[] targets = OperatorTargetFactory.Create(devices);
             string user = authenticatedUser;
-            var controls = new OperatorControls((currentUser, deviceId) =>
-                currentUser == user && targets.Any(target => target.Device.DeviceId == deviceId));
+            var controls = new OperatorControls(canControl);
+            ConnectCommandLogging(controls);
             OperatorPanel.Configure(controls, user, targets);
             system = new SystemManager(devices, roads.Select(road => road.Id), risk, PollingInterval,
                 uiContext: new DispatcherSynchronizationContext(Dispatcher));
@@ -88,13 +90,14 @@ public partial class MainWindow : Window
                 map.Update(snapshot);
                 ShowHealth(snapshot);
                 OperatorPanel.RefreshTelemetry(snapshot);
-                OperatorPanel.IsEnabled = true;
+                OperatorPanel.IsEnabled = canControl(authenticatedUser, "");
                 alarmCentre?.Update(snapshot);
             };
             system.PollingFailed += error => Dispatcher.BeginInvoke(() => ProblemText.Text = "Polling problem: " + error.Message);
 
             HealthText.Text = "Starting devices…";
             ProblemText.Text = "";
+            SystemStarted?.Invoke(system);
             await system.StartAsync();
         }
         catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException)
@@ -116,6 +119,8 @@ public partial class MainWindow : Window
             switching = false;
         }
     }
+
+    public event Action<SystemManager>? SystemStarted;
 
     public event Action<AlarmChange>? AlarmChanged
     {
