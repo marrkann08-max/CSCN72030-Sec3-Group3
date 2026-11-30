@@ -14,12 +14,14 @@ using Watershield.Core.Telemetry;
 using Watershield.Devices.Muhammad;
 using Watershield.App.Controls;
 using Watershield.Core.Controls;
+using Watershield.App.ViewModels;
 
 namespace Watershield.App;
 
 // One device set and dispatcher for telemetry, risk, map and operator commands.
 public partial class MainWindow : Window
 {
+    public DashboardViewModel ViewModel { get; } = new();
     private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(2);
 
     private readonly string dataFolder = Path.Combine(AppContext.BaseDirectory, "data");
@@ -41,7 +43,8 @@ public partial class MainWindow : Window
         this.canAcknowledge = canAcknowledge ?? (_ => false);
         alarmManager = new AlarmManager(this.canAcknowledge);
         InitializeComponent();
-        ControlsTab.Visibility = canControl(user, "") ? Visibility.Visible : Visibility.Collapsed;
+        DataContext = ViewModel;
+        ViewModel.SetSession(user, canControl(user, ""));
         PollingText.Text = $"Polling every {PollingInterval.TotalSeconds:0} s";
         Loaded += async (_, _) => await StartScenarioAsync("light-snow");
         Closing += OnClosing;
@@ -87,13 +90,19 @@ public partial class MainWindow : Window
 
             system.CycleCompleted += snapshot =>
             {
+                ViewModel.SetSession(authenticatedUser, canControl(authenticatedUser, ""));
+                ViewModel.ApplySnapshot(snapshot);
                 map.Update(snapshot);
                 ShowHealth(snapshot);
                 OperatorPanel.RefreshTelemetry(snapshot);
                 OperatorPanel.IsEnabled = canControl(authenticatedUser, "");
                 alarmCentre?.Update(snapshot);
             };
-            system.PollingFailed += error => Dispatcher.BeginInvoke(() => ProblemText.Text = "Polling problem: " + error.Message);
+            system.PollingFailed += error => Dispatcher.BeginInvoke(() =>
+            {
+                ProblemText.Text = "Polling problem: " + error.Message;
+                ViewModel.ReportError(ProblemText.Text);
+            });
 
             HealthText.Text = "Starting devices…";
             ProblemText.Text = "";
@@ -111,6 +120,12 @@ public partial class MainWindow : Window
             };
             HealthText.Text = "Not running";
             ProblemText.Text = error.Message;
+            ViewModel.ReportError("Could not start. Check scenario, map and configuration files. " + error.Message);
+            if (system is not null)
+            {
+                await system.DisposeAsync();
+                system = null;
+            }
         }
         finally
         {
@@ -136,6 +151,10 @@ public partial class MainWindow : Window
         {
             int active = alarms.Count(alarm => alarm.State != AlarmState.Cleared);
             AlarmCentreButton.Content = active == 0 ? "Alarm Centre" : $"Alarm Centre ({active})";
+            ViewModel.ApplyAlarms(alarms.Select(alarm => new AlarmRow(
+                alarm.Id, alarm.Severity.ToString(), alarm.Source, alarm.Description,
+                alarm.RaisedUtc, alarm.State == AlarmState.Acknowledged,
+                alarm.State == AlarmState.Cleared)));
         };
         alarmCentre.Closing += (_, args) =>
         {
