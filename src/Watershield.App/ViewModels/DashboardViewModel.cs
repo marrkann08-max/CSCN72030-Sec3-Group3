@@ -33,6 +33,12 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
                 row.Update(device);
             }
         }
+
+        var currentIds = snapshot.Devices.Select(device => device.DeviceId).ToHashSet();
+        foreach (DeviceRow removed in Devices.Where(row => !currentIds.Contains(row.Id)).ToArray())
+        {
+            Devices.Remove(removed);
+        }
     }
 
     public int PageIndex
