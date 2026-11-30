@@ -7,6 +7,7 @@ namespace Watershield.App.ViewModels;
 public sealed class DashboardViewModel : INotifyPropertyChanged
 {
     private int pageIndex;
+    private DeviceRow? selectedDevice;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -14,6 +15,21 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public bool CanAccessControls { get; private set; }
 
     public ObservableCollection<DeviceRow> Devices { get; } = [];
+
+    public DeviceRow? SelectedDevice
+    {
+        get => selectedDevice;
+        set
+        {
+            if (ReferenceEquals(selectedDevice, value))
+            {
+                return;
+            }
+
+            selectedDevice = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedDevice)));
+        }
+    }
 
     public void ApplySnapshot(SystemSnapshot snapshot)
     {
@@ -38,6 +54,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         foreach (DeviceRow removed in Devices.Where(row => !currentIds.Contains(row.Id)).ToArray())
         {
             Devices.Remove(removed);
+        }
+
+        if (SelectedDevice is null || !Devices.Contains(SelectedDevice))
+        {
+            SelectedDevice = Devices.FirstOrDefault();
         }
     }
 
