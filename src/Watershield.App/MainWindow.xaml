@@ -37,6 +37,14 @@
             </DockPanel>
         </Border>
 
+        <StackPanel x:Name="SessionActions" DockPanel.Dock="Top"
+                    Orientation="Horizontal" HorizontalAlignment="Right" Margin="18,8">
+            <Button x:Name="AlarmCentreButton" Content="Alarm Centre" IsEnabled="False"
+                    Click="OpenAlarmCentre_Click" Padding="12,6" />
+        </StackPanel>
+        <TextBlock x:Name="LoggingStatus" DockPanel.Dock="Bottom" Margin="24,4"
+                   Foreground="#B42318" TextWrapping="Wrap" />
+
         <!-- status bar -->
         <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,1,0,0" Padding="24,8">
             <DockPanel>
@@ -53,7 +61,7 @@
             <TabItem Header="Live road map">
                 <ContentControl x:Name="MapHost" Focusable="False" />
             </TabItem>
-            <TabItem Header="Operator controls">
+            <TabItem x:Name="ControlsTab" Header="Operator controls">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <controls:OperatorControlsPanel x:Name="OperatorPanel" IsEnabled="False" Margin="18" />
                 </ScrollViewer>
