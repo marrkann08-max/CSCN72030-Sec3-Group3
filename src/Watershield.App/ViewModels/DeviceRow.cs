@@ -33,6 +33,7 @@ public sealed class DeviceRow : INotifyPropertyChanged
     public string Name { get; private set; }
     public string LastValid { get; private set; }
     public string Values { get; private set; }
+    public IReadOnlyList<TelemetryPacket> History { get; private set; } = [];
 
     public void Update(DeviceSnapshot snapshot)
     {
@@ -45,6 +46,7 @@ public sealed class DeviceRow : INotifyPropertyChanged
         Name = snapshot.Name;
         deviceStatus = snapshot.Status;
         quality = snapshot.Quality;
+        History = snapshot.History.TakeLast(20).ToArray();
         Values = snapshot.LatestPacket is { } packet ? FormatValues(packet) : "No reading";
         LastValid = snapshot.History
             .LastOrDefault(reading => reading.Quality == TelemetryQuality.Ok)

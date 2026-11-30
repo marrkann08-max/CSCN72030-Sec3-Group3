@@ -4,6 +4,8 @@ using Watershield.Core.Telemetry;
 
 namespace Watershield.App.ViewModels;
 
+public sealed record ReadingRow(string Time, string Values, string Quality);
+
 public sealed class DashboardViewModel : INotifyPropertyChanged
 {
     private int pageIndex;
@@ -15,6 +17,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public bool CanAccessControls { get; private set; }
 
     public ObservableCollection<DeviceRow> Devices { get; } = [];
+    public ObservableCollection<ReadingRow> History { get; } = [];
 
     public DeviceRow? SelectedDevice
     {
@@ -27,6 +30,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             }
 
             selectedDevice = value;
+            RefreshHistory();
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedDevice)));
         }
     }
@@ -59,6 +63,25 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         if (SelectedDevice is null || !Devices.Contains(SelectedDevice))
         {
             SelectedDevice = Devices.FirstOrDefault();
+        }
+
+        RefreshHistory();
+    }
+
+    private void RefreshHistory()
+    {
+        History.Clear();
+        if (SelectedDevice is null)
+        {
+            return;
+        }
+
+        foreach (var packet in SelectedDevice.History)
+        {
+            History.Add(new ReadingRow(
+                packet.TimestampUtc.ToLocalTime().ToString("HH:mm:ss"),
+                DeviceRow.FormatValues(packet),
+                packet.Quality.ToString()));
         }
     }
 
