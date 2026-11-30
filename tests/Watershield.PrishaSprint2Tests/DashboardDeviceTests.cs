@@ -10,6 +10,38 @@ namespace Watershield.PrishaSprint2Tests;
 public sealed class DashboardDeviceTests
 {
     [TestMethod]
+    public void SelectedNumericMetricProducesATrendFromUsableReadings()
+    {
+        var model = new DashboardViewModel();
+        SystemSnapshot snapshot = Snapshot(88);
+        TelemetryPacket template = snapshot.Devices[0].LatestPacket!;
+        TelemetryPacket[] readings = new[] { 82d, 88d, 93d }
+            .Select((value, index) => template with
+            {
+                TimestampUtc = template.TimestampUtc.AddSeconds(index),
+                Values = new Dictionary<string, TelemetryValue>
+                {
+                    ["relative_humidity"] = new(value, "%")
+                }
+            })
+            .ToArray();
+        DeviceSnapshot device = snapshot.Devices[0] with
+        {
+            LatestPacket = readings[^1],
+            History = readings
+        };
+
+        model.ApplySnapshot(snapshot with { Devices = [device] });
+        model.SelectedMetric = "relative_humidity";
+
+        CollectionAssert.Contains(model.Metrics.ToArray(), "relative_humidity");
+        Assert.HasCount(3, model.TrendPoints);
+        Assert.IsLessThan(model.TrendPoints[2].X, model.TrendPoints[0].X);
+        Assert.IsGreaterThan(model.TrendPoints[2].Y, model.TrendPoints[0].Y);
+        StringAssert.Contains(model.TrendRange, "%");
+    }
+
+    [TestMethod]
     public void SelectedDeviceHistoryShowsOnlyTheLatestTwentyReadings()
     {
         var model = new DashboardViewModel();
