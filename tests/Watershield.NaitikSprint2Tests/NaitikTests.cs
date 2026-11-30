@@ -331,9 +331,7 @@ public sealed class NaitikTests
                 1003,
                 await service.ExportAsync(path, Filter));
 
-            Assert.AreEqual(
-                1004,
-                File.ReadAllLines(path).Length);
+            Assert.HasCount(1004, File.ReadAllLines(path));
 
             StringAssert.Contains(
                 File.ReadAllLines(path)[1],

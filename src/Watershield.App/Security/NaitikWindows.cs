@@ -10,6 +10,15 @@ using Watershield.Core.Security;
 
 namespace Watershield.App.Security;
 
+public sealed class EasternTimestampConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is DateTimeOffset timestamp ? HistoryDisplay.FormatTimestamp(timestamp) : "";
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 public sealed class LoginWindow : Window
 {
     public LoginWindow(AuthService auth)
@@ -254,9 +263,17 @@ public sealed class HistoryWindow : Window
         var grid = new DataGrid
         {
             IsReadOnly = true,
-            AutoGenerateColumns = true,
+            AutoGenerateColumns = false,
             CanUserAddRows = false
         };
+
+        grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Time (Eastern)",
+            Binding = new Binding(nameof(EventRecord.TimestampUtc)) { Converter = new EasternTimestampConverter() }
+        });
+        foreach (string column in new[] { "Source", "Type", "Severity", "User", "Message", "Payload" })
+            grid.Columns.Add(new DataGridTextColumn { Header = column, Binding = new Binding(column) });
 
         var status = new TextBlock
         {
@@ -293,6 +310,13 @@ public sealed class HistoryWindow : Window
         }
 
         DockPanel.SetDock(filters, Dock.Top);
+        var prototype = new TextBlock
+        {
+            Text = "Simulated data - prototype · Display: Eastern time; filters and CSV: UTC",
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        DockPanel.SetDock(prototype, Dock.Top);
+        root.Children.Add(prototype);
         root.Children.Add(filters);
         DockPanel.SetDock(actions, Dock.Top);
         root.Children.Add(actions);
@@ -312,10 +336,12 @@ public sealed class HistoryWindow : Window
                     var filter = new HistoryFilter(
                         DateTimeOffset.Parse(
                             from.Text,
-                            CultureInfo.InvariantCulture),
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.AssumeUniversal),
                         DateTimeOffset.Parse(
                             to.Text,
-                            CultureInfo.InvariantCulture),
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.AssumeUniversal),
                         string.IsNullOrWhiteSpace(source.Text)
                             ? null : source.Text.Trim(),
                         severity.SelectedIndex == 0
