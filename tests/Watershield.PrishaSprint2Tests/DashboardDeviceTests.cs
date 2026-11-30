@@ -10,6 +10,19 @@ namespace Watershield.PrishaSprint2Tests;
 public sealed class DashboardDeviceTests
 {
     [TestMethod]
+    public void RemovesDevicesMissingFromTheLatestSnapshot()
+    {
+        var model = new DashboardViewModel();
+        model.ApplySnapshot(Snapshot(88));
+        Assert.HasCount(1, model.Devices);
+
+        model.ApplySnapshot(new SystemSnapshot(
+            [], new Dictionary<string, RiskAssessment>(), DateTimeOffset.UtcNow));
+
+        Assert.IsEmpty(model.Devices);
+    }
+
+    [TestMethod]
     public void ApplyingSnapshotsUpdatesTheExistingDeviceRow()
     {
         var model = new DashboardViewModel();
