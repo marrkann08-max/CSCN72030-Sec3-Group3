@@ -9,12 +9,16 @@ using Watershield.Core.Telemetry;
 namespace Watershield.App.ViewModels;
 
 public sealed record ReadingRow(string Time, string Values, string Quality);
+public sealed record RiskRow(string Segment, string Score, string Level, string Historical);
+public sealed record AlarmRow(Guid Id, string Severity, string Source, string Message,
+    DateTimeOffset RaisedUtc, bool IsAcknowledged, bool IsCleared);
 
 public sealed class DashboardViewModel : INotifyPropertyChanged
 {
     private int pageIndex;
     private DeviceRow? selectedDevice;
     private string? selectedMetric;
+    private bool alarmFeedConnected;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -23,6 +27,38 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
     public ObservableCollection<DeviceRow> Devices { get; } = [];
     public ObservableCollection<ReadingRow> History { get; } = [];
+    public ObservableCollection<RiskRow> Risks { get; } = [];
+    public ObservableCollection<AlarmRow> Alarms { get; } = [];
+    public int DeviceCount => Devices.Count;
+    public int HealthyCount => Devices.Count(device => device.Status == "ONLINE");
+    public string HighestRisk { get; private set; } = "Risk unavailable";
+    public string Weather { get; private set; } = "No current weather reading";
+    public string Vehicles { get; private set; } = "0 reporting · 0 available";
+    public string LastUpdated { get; private set; } = "—";
+    public string StatusMessage { get; private set; } = "Waiting for the first telemetry cycle.";
+    public bool HasCritical => Alarms.Any(alarm => alarm.Severity == "Critical");
+    public string AlarmHeadline => !alarmFeedConnected ? "Alarm feed not connected"
+        : Alarms.Count == 0 ? "No active alarms"
+        : $"{Alarms[0].Severity}: {Alarms[0].Source} · {Alarms[0].Message}";
+
+    public void ApplyAlarms(IEnumerable<AlarmRow> alarms)
+    {
+        alarmFeedConnected = true;
+        Alarms.Clear();
+        foreach (var alarm in alarms.Where(alarm => !alarm.IsCleared)
+            .OrderByDescending(alarm => alarm.Severity == "Critical" ? 3 : alarm.Severity == "High" ? 2 : 1)
+            .ThenBy(alarm => alarm.IsAcknowledged).ThenByDescending(alarm => alarm.RaisedUtc))
+        {
+            Alarms.Add(alarm);
+        }
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
+    public void ReportError(string message)
+    {
+        StatusMessage = message;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusMessage)));
+    }
     public ObservableCollection<string> Metrics { get; } = [];
     public PointCollection TrendPoints { get; private set; } = [];
     public string TrendRange { get; private set; } = "Select a numeric reading to see its trend.";
@@ -90,6 +126,28 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         }
 
         RefreshHistory();
+        Risks.Clear();
+        foreach (var risk in snapshot.Risks.Values.OrderByDescending(risk => risk.Score ?? -1))
+        {
+            Risks.Add(new RiskRow(risk.SegmentId, risk.Score?.ToString() ?? "—",
+                risk.Level?.ToString() ?? "Unavailable",
+                risk.Historical is { } old ? $"Historical {old.Score} at {old.TimestampUtc:u}" : ""));
+        }
+        HighestRisk = snapshot.Risks.Values.Where(risk => risk.IsAvailable)
+            .OrderByDescending(risk => risk.Score).Select(risk => risk.Message)
+            .FirstOrDefault() ?? "Risk unavailable";
+        var healthy = snapshot.Devices.Where(device => device.Status == DeviceStatus.Online &&
+            device.Quality == TelemetryQuality.Ok).Select(device => device.LatestPacket)
+            .OfType<TelemetryPacket>().ToArray();
+        var weather = healthy.FirstOrDefault(packet => packet.Values.ContainsKey("air_temperature"));
+        Weather = weather is null ? "No current weather reading" : DeviceRow.FormatValues(weather);
+        var vehicles = healthy.Where(packet => packet.Values.ContainsKey("latitude") &&
+            packet.Values.ContainsKey("vehicle_status")).ToArray();
+        int available = vehicles.Count(packet => packet.Values["vehicle_status"].Value.ToString() == "AVAILABLE");
+        Vehicles = $"{vehicles.Length} reporting · {available} available";
+        LastUpdated = snapshot.TimestampUtc.ToLocalTime().ToString("HH:mm:ss");
+        StatusMessage = $"{HealthyCount}/{DeviceCount} devices online";
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
 
     private void RefreshHistory()
