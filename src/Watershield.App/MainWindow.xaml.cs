@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Watershield.App.Alarms;
+using Watershield.Core.Alarms;
 using Watershield.Core.Contracts;
 using Watershield.Core.Mapping;
 using Watershield.App.Mapping;
@@ -21,13 +23,22 @@ public partial class MainWindow : Window
     private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(2);
 
     private readonly string dataFolder = Path.Combine(AppContext.BaseDirectory, "data");
+    private readonly string authenticatedUser;
+    private readonly Func<string, bool> canAcknowledge;
+    private readonly AlarmManager alarmManager;
+    private AlarmCentreWindow? alarmCentre;
     private RoadSegment[]? roads;
     private SystemManager? system;
     private bool closingAfterShutdown, switching;
     private readonly SemaphoreSlim sessionGate = new(1, 1);
 
-    public MainWindow()
+    public MainWindow() : this(Environment.UserName, _ => false) { }
+
+    public MainWindow(string user, Func<string, bool>? canAcknowledge = null)
     {
+        authenticatedUser = user;
+        this.canAcknowledge = canAcknowledge ?? (_ => false);
+        alarmManager = new AlarmManager(this.canAcknowledge);
         InitializeComponent();
         PollingText.Text = $"Polling every {PollingInterval.TotalSeconds:0} s";
         Loaded += async (_, _) => await StartScenarioAsync("light-snow");
@@ -53,13 +64,14 @@ public partial class MainWindow : Window
             }
 
             roads ??= RoadNetwork.Load(Path.Combine(dataFolder, "map", "roads.geojson"));
+            EnsureAlarmCentre();
             var risk = new RiskEngine(RiskOptions.Load(Path.Combine(dataFolder, "config", "risk.json")));
 
             // the simulated sensors all sit on the first road for now; the other roads
             // correctly show as Unavailable until they get their own sensors
             var devices = DeviceFactory.Create(Path.Combine(dataFolder, "scenarios", scenario), roads[0].Id, roads.Select(road => road.Id));
             ControlTarget[] targets = OperatorTargetFactory.Create(devices);
-            string user = Environment.UserName;
+            string user = authenticatedUser;
             var controls = new OperatorControls((currentUser, deviceId) =>
                 currentUser == user && targets.Any(target => target.Device.DeviceId == deviceId));
             OperatorPanel.Configure(controls, user, targets);
@@ -77,6 +89,7 @@ public partial class MainWindow : Window
                 ShowHealth(snapshot);
                 OperatorPanel.RefreshTelemetry(snapshot);
                 OperatorPanel.IsEnabled = true;
+                alarmCentre?.Update(snapshot);
             };
             system.PollingFailed += error => Dispatcher.BeginInvoke(() => ProblemText.Text = "Polling problem: " + error.Message);
 
@@ -102,6 +115,43 @@ public partial class MainWindow : Window
             ScenarioPicker.IsEnabled = !closingAfterShutdown;
             switching = false;
         }
+    }
+
+    public event Action<AlarmChange>? AlarmChanged
+    {
+        add => alarmManager.Changed += value;
+        remove => alarmManager.Changed -= value;
+    }
+
+    private void EnsureAlarmCentre()
+    {
+        if (alarmCentre is not null || roads is null) return;
+        alarmCentre = new AlarmCentreWindow(alarmManager, roads, authenticatedUser) { Owner = this };
+        alarmCentre.DashboardUpdated += alarms =>
+        {
+            int active = alarms.Count(alarm => alarm.State != AlarmState.Cleared);
+            AlarmCentreButton.Content = active == 0 ? "Alarm Centre" : $"Alarm Centre ({active})";
+        };
+        alarmCentre.Closing += (_, args) =>
+        {
+            if (!closingAfterShutdown)
+            {
+                args.Cancel = true;
+                alarmCentre.Hide();
+            }
+        };
+        AlarmCentreButton.IsEnabled = true;
+    }
+
+    private void OpenAlarmCentre_Click(object sender, RoutedEventArgs e)
+    {
+        if (alarmCentre is null)
+        {
+            ProblemText.Text = "The alarm service is not ready.";
+            return;
+        }
+        alarmCentre.Show();
+        alarmCentre.Activate();
     }
 
     private void ShowHealth(SystemSnapshot snapshot)
@@ -139,6 +189,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            alarmCentre?.Close();
             // shutdown can finish instantly, and WPF won't allow Close() while this Closing
             // event is still running - so queue the real close for right after it
             _ = Dispatcher.BeginInvoke(Close);
