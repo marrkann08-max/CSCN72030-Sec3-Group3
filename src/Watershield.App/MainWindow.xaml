@@ -19,6 +19,8 @@
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="AlarmCentreButton" Content="Alarm Centre" Click="OpenAlarmCentre_Click"
+                            IsEnabled="False" Padding="14,8" Margin="0,0,16,0" />
                     <Border Background="{StaticResource NavySoft}" CornerRadius="20" Padding="4" Margin="0,0,16,0">
                         <StackPanel x:Name="ScenarioPicker" Orientation="Horizontal" AutomationProperties.Name="Weather scenario">
                             <RadioButton x:Name="LightSnow" Content="Light snow" Style="{StaticResource ScenarioPill}" GroupName="Scenario" Tag="light-snow" IsChecked="True" />
