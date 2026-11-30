@@ -10,6 +10,33 @@ namespace Watershield.PrishaSprint2Tests;
 public sealed class DashboardDeviceTests
 {
     [TestMethod]
+    public void KeepsTheSelectedDeviceWhenSnapshotsAreRefreshed()
+    {
+        var model = new DashboardViewModel();
+        SystemSnapshot first = Snapshot(88);
+        DeviceSnapshot secondDevice = first.Devices[0] with
+        {
+            DeviceId = "HUM-02",
+            Name = "Second humidity sensor",
+            LatestPacket = first.Devices[0].LatestPacket! with { DeviceId = "HUM-02" },
+            History = []
+        };
+        SystemSnapshot twoDevices = first with
+        {
+            Devices = [first.Devices[0], secondDevice]
+        };
+
+        model.ApplySnapshot(twoDevices);
+        model.SelectedDevice = model.Devices[1];
+        DeviceRow selected = model.SelectedDevice;
+
+        model.ApplySnapshot(twoDevices);
+
+        Assert.AreSame(selected, model.SelectedDevice);
+        Assert.AreEqual("HUM-02", model.SelectedDevice.Id);
+    }
+
+    [TestMethod]
     public void RemovesDevicesMissingFromTheLatestSnapshot()
     {
         var model = new DashboardViewModel();
