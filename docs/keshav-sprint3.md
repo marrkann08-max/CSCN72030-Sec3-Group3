@@ -47,10 +47,13 @@ This prototype requires an explicit equipment binding because the existing GPS, 
 - All 22 Public/Field Crew acceptance cases passed using their MSTest methods directly. The standard test runner's earlier local connection failure remains unresolved; this is not a completed solution-wide Test Explorer run.
 - A real light-snow CSV snapshot supplied vehicle, route, blade/salt and route alarms to the WPF crew screen; its rendered layout was inspected. The view contains only read-only data and no command buttons.
 
+## Change 3: T55 snow-depth and blade documentation
+
+Added XML documentation to the public device APIs and expanded the device-folder README with CSV formats, lifecycle, telemetry keys/units, command validation, looping/override/reset behaviour and integration responsibilities. Documentation explicitly describes the snow-depth header/cache limitations and low-level helpers that do not perform application authorization. No executable behaviour changed.
+
 ## Remaining Keshav work
 
 - T50: record full light-snow, heavy-snow and freezing-rain system-test results against the final integrated build.
-- T55: finish snow-depth and blade class documentation.
 - T62: final group demo script and rehearsal after integration.
 
 Keep each delivery as a separate reviewable commit. Do not mark UX sessions, system runs, or rehearsals complete until they have actually taken place.
