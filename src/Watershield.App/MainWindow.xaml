@@ -95,7 +95,13 @@
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
-                            <TextBlock Text="{Binding AlarmHeadline}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                            <DockPanel>
+                                <TextBlock x:Name="CriticalAlarmIcon" Text="&#x26A0;" FontSize="24"
+                                           Foreground="#B42318" Margin="0,0,12,0" VerticalAlignment="Center"
+                                           AutomationProperties.Name="Critical alarm"
+                                           Visibility="{Binding HasCritical, Converter={StaticResource BoolVisibility}}" />
+                                <TextBlock Text="{Binding AlarmHeadline}" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
                         </Border>
                         <WrapPanel>
                             <Border Background="White" Padding="16" Margin="0,0,12,12" Width="260">
