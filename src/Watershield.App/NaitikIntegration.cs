@@ -13,6 +13,7 @@ public partial class MainWindow
 
     public void ConfigureServices(AuthService auth, IEventRepository repository, EventLogger logger)
     {
+        ConfigureCrew(auth);
         logBindings = new EventLogBindings(logger);
         SystemStarted += logBindings.Attach;
         AlarmChanged += logBindings.LogAlarm;
@@ -39,10 +40,15 @@ public partial class MainWindow
         }
 
         AddButton("Public view", ShowPublicRoads);
+        if (auth.Current?.Role == UserRole.FieldCrew)
+            AddButton("My route", ShowCrewRoute);
         if (auth.Can(authenticatedUser, Permission.History))
             AddButton("History", () => new HistoryWindow(new HistoryService(repository, auth)) { Owner = this }.Show());
         if (auth.Can(authenticatedUser, Permission.ManageUsers))
+        {
             AddButton("Manage users", () => new AccountWindow(auth) { Owner = this }.ShowDialog());
+            AddButton("Assign crew", () => ManageCrew(auth, repository, logger));
+        }
         AddButton("Sign out", () => { auth.Logout(); Close(); });
     }
 

@@ -68,6 +68,8 @@ public partial class MainWindow : Window
         {
             OperatorPanel.IsEnabled = false;
             publicRoads?.Unavailable();
+            crewSnapshot = null;
+            crewWindow?.Unavailable("Waiting for current scenario readings");
             // stop the old scenario's devices before starting the new set
             if (system is not null)
             {
@@ -105,10 +107,13 @@ public partial class MainWindow : Window
                 OperatorPanel.RefreshTelemetry(snapshot);
                 OperatorPanel.IsEnabled = canControl(authenticatedUser, "");
                 alarmCentre?.Update(snapshot);
+                RefreshCrew(snapshot);
             };
             system.PollingFailed += error => Dispatcher.BeginInvoke(() =>
             {
                 publicRoads?.Unavailable();
+                crewSnapshot = null;
+                crewWindow?.Unavailable("Current readings unavailable");
                 ProblemText.Text = "Polling problem: " + error.Message;
                 ViewModel.ReportError(ProblemText.Text);
             });
@@ -130,6 +135,8 @@ public partial class MainWindow : Window
             HealthText.Text = "Not running";
             ProblemText.Text = error.Message;
             publicRoads?.Unavailable();
+            crewSnapshot = null;
+            crewWindow?.Unavailable("Current readings unavailable");
             ViewModel.ReportError("Could not start. Check scenario, map and configuration files. " + error.Message);
             if (system is not null)
             {
@@ -225,6 +232,7 @@ public partial class MainWindow : Window
         {
             alarmCentre?.Close();
             publicRoads?.Close();
+            crewWindow?.Close();
             // shutdown can finish instantly, and WPF won't allow Close() while this Closing
             // event is still running - so queue the real close for right after it
             _ = Dispatcher.BeginInvoke(Close);

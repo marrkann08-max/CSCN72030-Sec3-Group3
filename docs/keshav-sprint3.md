@@ -23,9 +23,32 @@ The current scenario monitors the first mapped road; other roads stay unavailabl
 - A WPF construction check confirmed four explicit read-only columns and disabled automatic column generation.
 - The standard test-runner invocation hung in this environment after discovery. The direct assertion check is not a substitute for a completed solution-wide Test Explorer run.
 
+## Change 2: T46 field-crew view (US-17)
+
+Field Crew users get a read-only **My route** window automatically after sign-in, with a button to reopen it. It shows their explicitly assigned route roads on a map, the assigned vehicle's trusted status/position, blade and salt state, and active road-risk alarms filtered to those route roads. Critical alarms are shown first. Cleared alarms and alarms for other roads are excluded.
+
+No assignment shows **No active assignment**. Missing/stale equipment readings show **Unavailable**. A different vehicle ID cannot supply another vehicle's status or position. If the route controller reports a different route from the saved assignment, the screen keeps the assigned route and clearly asks the crew member to confirm the mismatch with the dispatcher. It does not silently replace the assignment using baseline CSV playback.
+
+### Set up and demonstrate
+
+1. Sign in as Administrator and use **Manage users** to create a Field Crew account with a password of at least 12 characters.
+2. Wait for the first polling cycle, then open **Assign crew**. Enter that exact crew username, select the vehicle and its route/blade/salt controllers, choose R-01 or R-02, and select the mapped roads that make up its route. Save the assignment.
+3. Sign out and reopen the built application. Sign in with the Field Crew account. **My route** opens automatically and shows the saved assignment. Use a route containing the monitored road to demonstrate its road-risk alarm when the scenario raises one.
+4. Sign in using a different, unassigned Field Crew account to demonstrate **No active assignment**.
+5. An Administrator can remove an assignment using **Assign crew**. A running crew view clears the assignment on the next polling cycle.
+
+Assignments persist in the user's local WATERSHIELD application-data folder as `crew-assignments.json`, separate from credentials. No accounts or assignments are pre-created by this change. Administrator changes are submitted to the existing audit logger. File updates use a temporary file and replacement; invalid updates preserve the existing assignment. The crew view has no equipment command or alarm-acknowledgement buttons, and only Administrators can manage assignments.
+
+This prototype requires an explicit equipment binding because the existing GPS, blade, salt, and route controllers do not share vehicle-ownership metadata. The assignment records which road segments belong to the chosen route. Automatic synchronization with a complete dispatcher workflow is a separate team integration task, not claimed by this change.
+
+### Verification
+
+- Thirteen new acceptance cases cover assignment display/isolation, three unauthorized roles, route-alarm filtering, stale readings, vehicle identity, differing route feedback, missing roads, persistence/removal, administrator-only updates, and corrupt assignment files.
+- All 22 Public/Field Crew acceptance cases passed using their MSTest methods directly. The standard test runner's earlier local connection failure remains unresolved; this is not a completed solution-wide Test Explorer run.
+- A real light-snow CSV snapshot supplied vehicle, route, blade/salt and route alarms to the WPF crew screen; its rendered layout was inspected. The view contains only read-only data and no command buttons.
+
 ## Remaining Keshav work
 
-- T46 / US-17: authenticated field-crew view, explicit user/vehicle/route assignment, route alarms and no-assignment handling.
 - T50: record full light-snow, heavy-snow and freezing-rain system-test results against the final integrated build.
 - T55: finish snow-depth and blade class documentation.
 - T62: final group demo script and rehearsal after integration.
