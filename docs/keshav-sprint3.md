@@ -51,9 +51,13 @@ This prototype requires an explicit equipment binding because the existing GPS, 
 
 Added XML documentation to the public device APIs and expanded the device-folder README with CSV formats, lifecycle, telemetry keys/units, command validation, looping/override/reset behaviour and integration responsibilities. Documentation explicitly describes the snow-depth header/cache limitations and low-level helpers that do not perform application authorization. No executable behaviour changed.
 
+## Change 4: T50 automated scenario checks
+
+Added six real-data system checks across all three scenarios. They exercise the polling cycle, risk/map/public projection, accepted/cancelled/rejected commands, alarms, asynchronous SQLite persistence, full-file replay and fault isolation. Actual results and the remaining final built-app checklist are recorded in `keshav-sprint3-system-tests.md`.
+
 ## Remaining Keshav work
 
-- T50: record full light-snow, heavy-snow and freezing-rain system-test results against the final integrated build.
+- T50: complete and record the final built-app rehearsal after team integration. The current automated scenario checks are complete, but they do not establish final GUI acceptance.
 - T62: final group demo script and rehearsal after integration.
 
 Keep each delivery as a separate reviewable commit. Do not mark UX sessions, system runs, or rehearsals complete until they have actually taken place.
