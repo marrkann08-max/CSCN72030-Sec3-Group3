@@ -13,6 +13,10 @@ public sealed record RiskRow(string Segment, string Score, string Level, string 
 public sealed record AlarmRow(Guid Id, string Severity, string Source, string Message,
     DateTimeOffset RaisedUtc, bool IsAcknowledged, bool IsCleared);
 
+/// <summary>
+/// Projects shared telemetry and alarms into the operator shell. Apply updates on the UI thread.
+/// Owns selection/history and permission-aware navigation, not device polling or command execution.
+/// </summary>
 public sealed class DashboardViewModel : INotifyPropertyChanged
 {
     private int pageIndex;
