@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly Func<string, bool> canAcknowledge;
     private readonly AlarmManager alarmManager;
     private AlarmCentreWindow? alarmCentre;
+    private Public.PublicRoadWindow? publicRoads;
     private RoadSegment[]? roads;
     private SystemManager? system;
     private bool closingAfterShutdown, switching;
@@ -66,6 +67,7 @@ public partial class MainWindow : Window
         try
         {
             OperatorPanel.IsEnabled = false;
+            publicRoads?.Unavailable();
             // stop the old scenario's devices before starting the new set
             if (system is not null)
             {
@@ -95,6 +97,7 @@ public partial class MainWindow : Window
 
             system.CycleCompleted += snapshot =>
             {
+                publicRoads?.Update(roads, snapshot);
                 ViewModel.SetSession(authenticatedUser, canControl(authenticatedUser, ""));
                 ViewModel.ApplySnapshot(snapshot);
                 map.Update(snapshot);
@@ -105,6 +108,7 @@ public partial class MainWindow : Window
             };
             system.PollingFailed += error => Dispatcher.BeginInvoke(() =>
             {
+                publicRoads?.Unavailable();
                 ProblemText.Text = "Polling problem: " + error.Message;
                 ViewModel.ReportError(ProblemText.Text);
             });
@@ -125,6 +129,7 @@ public partial class MainWindow : Window
             };
             HealthText.Text = "Not running";
             ProblemText.Text = error.Message;
+            publicRoads?.Unavailable();
             ViewModel.ReportError("Could not start. Check scenario, map and configuration files. " + error.Message);
             if (system is not null)
             {
@@ -219,9 +224,21 @@ public partial class MainWindow : Window
         finally
         {
             alarmCentre?.Close();
+            publicRoads?.Close();
             // shutdown can finish instantly, and WPF won't allow Close() while this Closing
             // event is still running - so queue the real close for right after it
             _ = Dispatcher.BeginInvoke(Close);
         }
+    }
+
+    private void ShowPublicRoads()
+    {
+        if (publicRoads is null)
+        {
+            publicRoads = new Public.PublicRoadWindow { Owner = this };
+            publicRoads.Closed += (_, _) => publicRoads = null;
+        }
+        publicRoads.Show();
+        publicRoads.Activate();
     }
 }

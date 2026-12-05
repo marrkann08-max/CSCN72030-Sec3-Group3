@@ -38,6 +38,7 @@ public partial class MainWindow
             SessionActions.Children.Add(button);
         }
 
+        AddButton("Public view", ShowPublicRoads);
         if (auth.Can(authenticatedUser, Permission.History))
             AddButton("History", () => new HistoryWindow(new HistoryService(repository, auth)) { Owner = this }.Show());
         if (auth.Can(authenticatedUser, Permission.ManageUsers))
