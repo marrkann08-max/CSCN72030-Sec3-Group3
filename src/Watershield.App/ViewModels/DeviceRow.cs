@@ -5,6 +5,10 @@ using Watershield.Core.Telemetry;
 
 namespace Watershield.App.ViewModels;
 
+/// <summary>
+/// Display projection for one device: units, core-provided freshness, last-valid time and error.
+/// Update the existing row on the UI thread to preserve grid selection during polling.
+/// </summary>
 public sealed class DeviceRow : INotifyPropertyChanged
 {
     private DeviceStatus deviceStatus;
