@@ -3,13 +3,32 @@ using Watershield.Core.Risk;
 
 namespace Watershield.Core.Telemetry;
 
+/// <summary>Everything one polling cycle produced, handed to every <see cref="SystemManager.CycleCompleted"/> listener.</summary>
+/// <param name="Devices">One snapshot per device, with quality, latest reading, age, history and error.</param>
+/// <param name="Risks">The risk assessment for every monitored road segment, keyed by segment ID. An unavailable assessment has no score.</param>
+/// <param name="TimestampUtc">When the cycle finished.</param>
 public sealed record SystemSnapshot(
     IReadOnlyList<DeviceSnapshot> Devices,
     IReadOnlyDictionary<string, RiskAssessment> Risks,
     DateTimeOffset TimestampUtc);
 
-// starts the devices, polls them on a timer, scores each road segment and
-// tells listeners (map, alarms, logging...) after every cycle
+/// <summary>
+/// Owns the running device set: starts the devices, polls them on a timer through
+/// <see cref="TelemetryManager"/>, scores every road segment with <see cref="RiskEngine"/>, and publishes
+/// a <see cref="SystemSnapshot"/> to listeners (dashboard, map, alarms, logging) after each cycle.
+/// </summary>
+/// <remarks>
+/// <para>Each cycle: poll all devices → pass readings (with their trusted quality) to the risk engine → raise <see cref="CycleCompleted"/>.
+/// This is the Observer pattern; the GUI, alarm manager and event logger all subscribe to the same event.</para>
+/// <para>Lifecycle:</para>
+/// <list type="bullet">
+/// <item><description><see cref="StartAsync"/> initializes every device and starts polling straight away; calling it while running does nothing.</description></item>
+/// <item><description><see cref="StopAsync"/> stops the timer, waits for the polling loop to finish and shuts every device down (all go Offline). A poll still queued on the UI thread is dropped, so nothing is published after stop.</description></item>
+/// <item><description>Restart: calling <see cref="StartAsync"/> again after stop re-initializes the same devices.</description></item>
+/// <item><description><see cref="DisposeAsync"/> stops and releases the manager; it cannot be started again afterwards.</description></item>
+/// </list>
+/// <para>If a cycle throws (for example a listener fails), <see cref="PollingFailed"/> is raised and polling continues.</para>
+/// </remarks>
 public sealed class SystemManager : IAsyncDisposable
 {
     private readonly SemaphoreSlim lifecycle = new(1, 1);
@@ -22,8 +41,16 @@ public sealed class SystemManager : IAsyncDisposable
     private CancellationTokenSource? cancellation;
     private Task? pollingTask;
 
-    // uiContext is optional: pass the WPF dispatcher's context so polling runs on the UI
-    // thread, then operator commands and polling never touch a device at the same time
+    /// <summary>Creates a stopped system manager. Call <see cref="StartAsync"/> to begin polling.</summary>
+    /// <param name="devices">The shared device set, normally from <c>DeviceFactory.Create</c>. IDs must be unique.</param>
+    /// <param name="segments">Road segment IDs to score every cycle (duplicates are ignored).</param>
+    /// <param name="risk">The risk engine used to score each segment.</param>
+    /// <param name="interval">Time between polling cycles (the app uses 2 seconds).</param>
+    /// <param name="clock">Optional clock for tests. Defaults to the system clock.</param>
+    /// <param name="uiContext">
+    /// Optional UI synchronization context. When given (the app passes the WPF dispatcher's), each cycle runs
+    /// on the UI thread, so operator commands and polling never touch a device at the same time.
+    /// </param>
     public SystemManager(IEnumerable<ISensor> devices, IEnumerable<string> segments, RiskEngine risk,
         TimeSpan interval, TimeProvider? clock = null, SynchronizationContext? uiContext = null)
     {
@@ -40,13 +67,16 @@ public sealed class SystemManager : IAsyncDisposable
         Telemetry = new TelemetryManager(this.devices, interval, this.clock);
     }
 
+    /// <summary>The telemetry manager polling this device set; use it to read snapshots between cycles.</summary>
     public TelemetryManager Telemetry { get; }
 
+    /// <summary>Raised after every polling cycle with the device snapshots and segment risk assessments.</summary>
     public event Action<SystemSnapshot>? CycleCompleted;
 
-    // raised from the polling thread when a cycle blows up (e.g. a listener throws)
+    /// <summary>Raised from the polling thread when a cycle throws (for example a listener fails). Polling keeps going.</summary>
     public event Action<Exception>? PollingFailed;
 
+    /// <summary>Initializes every device and starts polling immediately, then every interval. Does nothing if already running.</summary>
     public async Task StartAsync()
     {
         await lifecycle.WaitAsync();
@@ -65,6 +95,10 @@ public sealed class SystemManager : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Stops polling, waits for the current cycle to end and shuts every device down. Nothing is published after
+    /// this returns. Does nothing if not running. The system can be started again with <see cref="StartAsync"/>.
+    /// </summary>
     public async Task StopAsync()
     {
         await lifecycle.WaitAsync();
@@ -95,6 +129,7 @@ public sealed class SystemManager : IAsyncDisposable
         }
     }
 
+    /// <summary>Stops polling (see <see cref="StopAsync"/>) and releases the manager. It cannot be started again afterwards.</summary>
     public async ValueTask DisposeAsync()
     {
         await StopAsync();
