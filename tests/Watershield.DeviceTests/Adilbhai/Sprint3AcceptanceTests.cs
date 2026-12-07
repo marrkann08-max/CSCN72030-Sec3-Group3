@@ -18,7 +18,7 @@ public sealed class Sprint3AcceptanceTests
     {
         DeviceFactory.ValidateScenario(Scenario(scenario), "R-01", ["R-01", "R-02"]);
         ISensor[] devices = DeviceFactory.Create(Scenario(scenario), "R-01", ["R-01", "R-02"]);
-        Assert.AreEqual(13, devices.Length);
+        Assert.HasCount(13, devices);
         foreach (ISensor device in devices) device.Initialize();
         try
         {
@@ -26,7 +26,7 @@ public sealed class Sprint3AcceptanceTests
                 string.Join(", ", devices.Where(device => device.Status != DeviceStatus.Online).Select(device => device.Name)));
             var telemetry = new TelemetryManager(devices, TimeSpan.FromSeconds(2));
             IReadOnlyList<DeviceSnapshot> rows = telemetry.Poll();
-            Assert.AreEqual(13, rows.Count);
+            Assert.HasCount(13, rows);
             Assert.IsTrue(rows.All(row => row.Status == DeviceStatus.Online && row.Quality == TelemetryQuality.Ok));
             var readings = rows.Where(row => row.LatestPacket is not null)
                 .Select(row => new DeviceReading(row.LatestPacket!, row.Status));
@@ -48,13 +48,13 @@ public sealed class Sprint3AcceptanceTests
                 File.Copy(source, Path.Combine(folder, Path.GetFileName(source)));
             string missing = Path.Combine(folder, "road-friction.csv");
             File.Delete(missing);
-            FileNotFoundException missingError = Assert.ThrowsException<FileNotFoundException>(
+            FileNotFoundException missingError = Assert.ThrowsExactly<FileNotFoundException>(
                 () => DeviceFactory.ValidateScenario(folder, "R-01"));
             StringAssert.Contains(missingError.Message, "road-friction.csv");
 
             File.Copy(Path.Combine(Scenario("light-snow"), "road-friction.csv"), missing);
             File.WriteAllText(Path.Combine(folder, "road-temperature.csv"), "wrong_header\n-5\n");
-            InvalidDataException invalidError = Assert.ThrowsException<InvalidDataException>(
+            InvalidDataException invalidError = Assert.ThrowsExactly<InvalidDataException>(
                 () => DeviceFactory.ValidateScenario(folder, "R-01"));
             StringAssert.Contains(invalidError.Message, "road-temperature.csv");
         }
@@ -86,7 +86,7 @@ public sealed class Sprint3AcceptanceTests
             Assert.AreEqual(45, persisted.Risk.ElevatedMinimum);
             Assert.AreEqual(65, persisted.Risk.HighMinimum);
             Assert.AreEqual(85, persisted.Risk.CriticalMinimum);
-            Assert.AreEqual(4, audit.Count);
+            Assert.HasCount(4, audit);
             Assert.IsTrue(audit.All(item => item.User == "admin" && item.OldValue != item.NewValue));
         }
         finally { if (Directory.Exists(Path.GetDirectoryName(path))) Directory.Delete(Path.GetDirectoryName(path)!, recursive: true); }
@@ -123,7 +123,7 @@ public sealed class Sprint3AcceptanceTests
         public string Name => "Polling test sensor";
         public string SegmentId => "R-01";
         public DeviceStatus Status { get; private set; } = DeviceStatus.Offline;
-        public event Action<DeviceEvent>? EventRaised;
+        public event Action<DeviceEvent>? EventRaised { add { } remove { } }
         public void Initialize() => Status = DeviceStatus.Online;
         public TelemetryPacket ReadTelemetry() => new(DeviceId, "Test", SegmentId, DateTimeOffset.UtcNow,
             new Dictionary<string, TelemetryValue>(), TelemetryQuality.Ok);
