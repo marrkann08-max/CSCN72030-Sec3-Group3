@@ -6,12 +6,25 @@ using Watershield.Core.Telemetry;
 
 namespace Watershield.Core.Mapping;
 
+/// <summary>A plow drawn on the map.</summary>
+/// <param name="Id">Vehicle ID from the <c>vehicle_id</c> value, or the device ID if the packet has none.</param>
+/// <param name="Position">Latest trusted GPS position.</param>
+/// <param name="Status">Value of <c>vehicle_status</c>, or <c>UNKNOWN</c>.</param>
 public sealed record VehicleMarker(string Id, GeoPoint Position, string Status);
 
-// everything the map screen shows, without any WPF in it: where the plows are,
-// the road list (sorted + searchable) and the details for whichever road is selected
+/// <summary>
+/// Everything the live map shows, with no WPF code so it can be unit tested: plow positions, the road list
+/// (sorted by risk and searchable) and the details for the selected road. <c>LiveMapView</c> draws it.
+/// </summary>
+/// <remarks>
+/// <para>Call <see cref="Update"/> with each <see cref="SystemSnapshot"/> from <see cref="SystemManager.CycleCompleted"/>.</para>
+/// <para>Unavailable data: a road with no current risk score (missing, stale, faulty or offline inputs) is listed as
+/// "Unavailable" with score "—" and sorted last. If the risk engine kept an older score it is shown separately as
+/// historical. Plows only appear when their GPS reading has <see cref="TelemetryQuality.Ok"/> quality.</para>
+/// </remarks>
 public sealed class MapViewModel : INotifyPropertyChanged
 {
+    /// <summary>The <see cref="Details"/> text shown before any road is selected.</summary>
     public const string Prompt = "Select a road segment to inspect its conditions.";
 
     private static readonly Dictionary<string, string> FriendlyNames = new()
@@ -27,6 +40,7 @@ public sealed class MapViewModel : INotifyPropertyChanged
     private string? selectedId;
     private string roadFilter = "";
 
+    /// <summary>Creates the model for a fixed set of roads, usually from <see cref="RoadNetwork.Load"/>.</summary>
     public MapViewModel(RoadSegment[] roads)
     {
         ArgumentNullException.ThrowIfNull(roads);
@@ -34,15 +48,25 @@ public sealed class MapViewModel : INotifyPropertyChanged
         VisibleRoads = BuildRoadList();
     }
 
+    /// <summary>All road segments on the map.</summary>
     public RoadSegment[] Roads { get; }
+
+    /// <summary>The latest polling snapshot, or <c>null</c> before the first <see cref="Update"/>.</summary>
     public SystemSnapshot? Snapshot { get; private set; }
+
+    /// <summary>Plows with a trusted (Ok) GPS reading in the latest snapshot.</summary>
     public VehicleMarker[] Vehicles { get; private set; } = [];
+
+    /// <summary>Roads matching <see cref="RoadFilter"/>: worst risk first, then by score, unavailable roads last, then by name.</summary>
     public IReadOnlyList<RoadRow> VisibleRoads { get; private set; }
+
+    /// <summary>Details for the selected road, or <c>null</c> until a valid road is selected. Refreshed on every update.</summary>
     public RoadDetails? Selected { get; private set; }
 
-    // plain-text version of the selected road (handy for tooltips / screen readers)
+    /// <summary>Plain-text version of the selected road's details (handy for tooltips and screen readers).</summary>
     public string Details { get; private set; } = Prompt;
 
+    /// <summary>Search text; matches street name or segment ID, case-insensitive, ignoring surrounding spaces. Empty shows every road.</summary>
     public string RoadFilter
     {
         get => roadFilter;
@@ -55,8 +79,10 @@ public sealed class MapViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <inheritdoc />
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>Applies a new polling snapshot: refreshes plow positions, the road list and the selected road's details.</summary>
     public void Update(SystemSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -76,12 +102,14 @@ public sealed class MapViewModel : INotifyPropertyChanged
         RefreshSelection();
     }
 
+    /// <summary>Selects a road by segment ID. An unknown ID leaves the current details as they are.</summary>
     public void Select(string segmentId)
     {
         selectedId = segmentId;
         RefreshSelection();
     }
 
+    /// <summary>The latest risk assessment for a segment, or <c>null</c> if there is none yet.</summary>
     public RiskAssessment? RiskFor(string segmentId) => Snapshot?.Risks.GetValueOrDefault(segmentId);
 
     private IReadOnlyList<RoadRow> BuildRoadList()

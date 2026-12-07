@@ -17,8 +17,7 @@ public partial class MainWindow
     private void ConfigureCrew(AuthService auth)
     {
         crewAuth = auth;
-        crewAssignments = new CrewAssignmentStore(Path.Combine(Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData), "WATERSHIELD", "crew-assignments.json"));
+        crewAssignments = new CrewAssignmentStore(Path.Combine(AppStorage.RootDirectory, "crew-assignments.json"));
         if (auth.Current?.Role == UserRole.FieldCrew)
             Loaded += (_, _) => ShowCrewRoute();
     }

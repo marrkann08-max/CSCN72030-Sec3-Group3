@@ -23,6 +23,7 @@
 		<None Include="../../data/scenarios/**/*.csv"
 			  Link="scenarios/%(RecursiveDir)%(Filename)%(Extension)"
 			  CopyToOutputDirectory="PreserveNewest" />
+		<None Include="../../data/config/risk.json" Link="data/config/risk.json" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
     <ItemGroup>

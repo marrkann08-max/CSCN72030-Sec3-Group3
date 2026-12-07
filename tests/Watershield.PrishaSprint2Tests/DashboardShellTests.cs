@@ -78,6 +78,37 @@ public sealed class DashboardShellTests
         });
     }
 
+    [TestMethod]
+    public void CriticalAlarmHasAccessibleIconAndClearingRemovesIt()
+    {
+        RunSta(() =>
+        {
+            var window = new MainWindow("Dispatcher", (_, _) => true);
+            try
+            {
+                var icon = window.FindName("CriticalAlarmIcon") as TextBlock;
+                Assert.IsNotNull(icon, "Critical alarm needs a visual warning symbol.");
+                void Refresh() => window.Dispatcher.Invoke(() => { },
+                    System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Refresh();
+                Assert.AreEqual(Visibility.Collapsed, icon.Visibility);
+                var alarm = new AlarmRow(Guid.NewGuid(), "Critical", "R1", "Icy road",
+                    DateTimeOffset.UtcNow, false, false);
+                window.ViewModel.ApplyAlarms([alarm]);
+                Refresh();
+                Assert.AreEqual(Visibility.Visible, icon.Visibility);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(icon.Text));
+                Assert.AreEqual("Critical alarm", System.Windows.Automation.AutomationProperties.GetName(icon));
+                window.ViewModel.ApplyAlarms([alarm with { Severity = "High" }]);
+                Refresh();
+                Assert.AreEqual(Visibility.Collapsed, icon.Visibility);
+                window.ViewModel.ApplyAlarms([alarm with { IsCleared = true }]);
+                Refresh();
+                Assert.AreEqual(Visibility.Collapsed, icon.Visibility);
+            }
+            finally { window.Close(); }
+        });
+    }
     private static void RunSta(Action action)
     {
         Exception? failure = null;
