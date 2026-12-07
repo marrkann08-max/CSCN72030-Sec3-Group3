@@ -1,3 +1,4 @@
+using Watershield.Core.Operations;
 using System.ComponentModel;
 using System.Globalization;
 using Watershield.Core.Contracts;
@@ -41,15 +42,18 @@ public sealed class MapViewModel : INotifyPropertyChanged
     private string roadFilter = "";
 
     /// <summary>Creates the model for a fixed set of roads, usually from <see cref="RoadNetwork.Load"/>.</summary>
-    public MapViewModel(RoadSegment[] roads)
+    public MapViewModel(RoadSegment[] roads, ResponseTracker? responses = null)
     {
         ArgumentNullException.ThrowIfNull(roads);
+        Responses = responses ?? new ResponseTracker();
         Roads = roads;
         VisibleRoads = BuildRoadList();
     }
 
     /// <summary>All road segments on the map.</summary>
     public RoadSegment[] Roads { get; }
+    public ResponseTracker Responses { get; }
+    public ResponseTrend? SelectedTrend => selectedId is null ? null : Responses.For(selectedId, Snapshot?.TimestampUtc ?? DateTimeOffset.UtcNow);
 
     /// <summary>The latest polling snapshot, or <c>null</c> before the first <see cref="Update"/>.</summary>
     public SystemSnapshot? Snapshot { get; private set; }
@@ -87,6 +91,7 @@ public sealed class MapViewModel : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         Snapshot = snapshot;
+        Responses.Update(snapshot);
 
         // only draw positions we trust right now - a stale GPS fix would put the plow in the wrong place
         Vehicles = snapshot.Devices

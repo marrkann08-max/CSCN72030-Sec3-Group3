@@ -7,8 +7,8 @@ lets authorized staff send commands to simulated equipment (plow blade, salt spr
 > files, not real sensors, and no command reaches real equipment. The app is a course prototype, not for real road
 > operations.
 
-This guide describes the features in the final integrated build. Features that aren't delivered yet are listed under
-[Not in this build](#not-in-this-build).
+This guide describes the features in the current local completion candidate. Features that aren't delivered yet are listed under
+[Remaining verification and approval](#remaining-verification-and-approval).
 
 To install or build the app, see the [build guide](build-guide.md).
 
@@ -39,7 +39,7 @@ The Administrator creates other accounts with **Manage users** (username, a 12�
 
 | Role | Dashboard, Devices, Map, Alarm Centre | Controls (send commands) | Acknowledge alarms | History and CSV export | Manage users | Settings |
 | --- | --- | --- | --- | --- | --- | --- |
-| Operator | ✔ | ✔ | ✔ | — | — | — |
+| Operator | ✔ | Blade, salt and signs | ✔ | — | — | — |
 | Dispatcher | ✔ | ✔ | ✔ | — | — | — |
 | Field Crew | ✔ | — | — | — | — | — |
 | Administrator | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
@@ -59,7 +59,7 @@ Along the top:
 
 On the left: the **Dashboard**, **Devices**, **Map** and **Controls** tabs.
 
-At the bottom, the **status bar** shows device health (e.g. *"All 13 devices reporting"*), any faulty devices or errors
+At the bottom, the **status bar** shows device health (e.g. *"All 171 devices reporting"*), any faulty devices or errors
 in red, and the polling interval (e.g. *"Polling every 2 s"*).
 
 Readings refresh automatically, every **2 seconds** by default (an Administrator can change this in
@@ -87,7 +87,7 @@ happening.
 ![Dashboard in heavy snow with a Critical alarm](user-guide/02-dashboard.png)
 
 - **Alarm banner:** the most important active alarm. A **Critical** alarm has a red border and a ⚠ warning icon.
-- **Device health:** how many of the 13 devices are online.
+- **Device health:** how many of the 171 device instances are online.
 - **Highest current risk:** the worst road score right now, e.g. *93 / Critical*.
 - **Vehicles:** how many plows are reporting and how many are available.
 - **Current weather:** air temperature, wind speed and precipitation from the weather station.
@@ -104,7 +104,7 @@ Administrator can change these boundaries in [Settings](#9-administrator-setting
 
 ![Devices list with the road temperature sensor selected](user-guide/03-devices.png)
 
-The table lists all 13 devices with their name, ID, **status**, latest values with units, and **age** (seconds since
+The table lists all 171 device instances with their name, ID, **status**, latest values with units, and **age** (seconds since
 the reading). Click a device to see more below the table:
 
 ![Trend and latest 20 readings for the selected device](user-guide/03b-device-history.png)
@@ -256,12 +256,12 @@ Saved settings apply to every signed-in role. Only Administrators can open the e
 | --- | --- | --- |
 | *Username or password is incorrect.* | Wrong details | Check caps and try again. Ask an Administrator to create a new account if needed. |
 | *Could not sign in. …* | Setup or database problem (e.g. password too short on first setup) | Read the reason. On first setup, use a password of 12 or more characters. |
-| *Could not run WATERSHIELD. …* right after signing in | `settings.json` is damaged or has an invalid value (known issue, reported on PR #30) | Close the app, delete `settings.json` from the data folder, and start again. The defaults come back. |
+| Saved settings could not be loaded | Saved JSON is damaged or outside allowed limits | Validated defaults are active. An Administrator can review and explicitly save settings; the original file is preserved until that save. |
 | Device shows **FAULT**, status bar lists it in red | That device's data couldn't be read | The others keep working. Switch scenario, or check the device's CSV is in `data\scenarios\…` next to the exe. |
 | *Could not switch scenario. …* | A file the new scenario needs is missing or broken; the message names it | The app stays on the current scenario. Restore the file (or the whole `data` folder) and try again. |
 | Map area empty and status bar stuck on *Starting devices…* with a red error | The app couldn't start at all, usually because `data\map\roads.geojson` or `data\config\risk.json` is missing | Make sure the whole `data` folder was copied with the app (see the build guide). |
 | *Polling problem: …* | One update cycle failed | Polling continues by itself. If it repeats, restart the app. |
-| Road shows **Unavailable** | Not enough fresh, trusted readings to score that road | Expected for roads without sensors. For Fairway Rd N, wait a few seconds or check for faulty devices. |
+| Road shows **Unavailable** | Not enough fresh, trusted readings to score that road | Wait for fresh readings or check the affected road's faulty/stale devices. |
 | *Device is not online. Restore its connection before sending a command.* | The controller isn't running | Wait for it to come back (e.g. after a scenario switch) and retry. |
 | *Your current session cannot control this device.* | Your role can't send commands | Sign in as an Operator, Dispatcher or Administrator. |
 | *The alarm service is not ready.* | Alarm Centre opened before the first update | Wait a couple of seconds and try again. |
@@ -293,15 +293,42 @@ For a no-login, read-only light-snow replay, launch the published executable wit
 .\Watershield.App.exe --public
 ```
 
-The standalone public mode runs its own scenario; it does not attach to another running operator process. Service times show **No recorded service** until real service records are provided. Unmonitored roads show unavailable conditions.
+The standalone public mode runs its own scenario; it does not attach to another running operator process. Service times come from recorded simulated treatment passes. **No recorded service** means no such pass has been observed. All 20 configured roads have independent sensor instances replaying the scenario files at deterministic row offsets. Missing or faulty evidence still displays unavailable conditions.
 
 ---
 
-## Not in this build
+## 13. Linked vehicle dispatch
 
-These are in the SRS but **not delivered** in the build this guide describes:
+The simulation has six vehicles. PLOW-01 starts **Out of Service** and its controller entries are disabled with the reason shown. The other five start **Available**. Controller names identify their vehicle.
 
-- **Approving or overriding recommendations with a reason** (US-12): suggestions are advisory only.
-- **Before/after response trend and the "No improvement" flag** (US-13).
-- **Recorded last-service times** on the map.
-- Sensors on more than one road.
+Dispatcher and Administrator users choose a vehicle's dispatch controller, enter a mapped road ID (from the Map) or R-01/R-02, review the effect and confirm. GPS and dispatch feedback share the same state. The marker follows an accelerated 20-second journey to and along the destination road; this is not a real travel-time estimate. Existing crew bindings for that vehicle are synchronized with its predefined route and audited.
+
+**Recall** changes Dispatched to Returning, then Available at the depot after the simulated return journey. Recall a dispatched vehicle before changing its route.
+
+A road is serviced only when a treatment pass is observed along the destination road with the blade down or salt above zero. Merely dispatching, parking or lowering the blade after arrival does not create a service record. SQLite stores the UTC event; Map and Public show the local service time. A public-safe file shares only service timestamps with the separate no-login Public replay.
+
+## 14. Approve and override recommendations
+
+Dispatcher and Administrator users see decision controls in the Alarm Centre. Select an active road-risk alarm with current evidence, click **Approve recommendation…**, review the complete ordered plan and confirm. The plan dispatches the nearest available vehicle, lowers its blade and sets its recommended salt output. No available vehicle produces a warning-sign plan instead.
+
+For a different response, select the override action (recommended vehicle treatment or **Warning sign only**), enter a reason and click **Confirm override…**. A blank reason or cancelled confirmation sends nothing. Permission and current evidence are checked again after confirmation. Audit is queued before execution. A failed step stops the plan; previous successful steps remain applied and the result explains this. The same completed alarm response cannot be approved twice through the workflow.
+
+Administrators can filter History by **Decision**, **DecisionResult**, **Command**, **Service** or **Device** to review the audit trail.
+
+## 15. Before and after a response
+
+Select a road on the Map and read **Observed risk trend**. Blue lines show observed risk; orange markers show response times. The list includes the response time and before-score. Missing evidence leaves gaps.
+
+The assessment reports observed improvement when current risk falls below the before-score. Continuous valid observations without a decrease by the configured period display **No improvement**. Missing evidence or long gaps give an insufficient-evidence message. Independent scenario files continue replaying; the graph does not claim commands caused weather to improve.
+
+Administrators configure the period in **Settings** (10–3600 seconds, default 120). Saved settings apply to every role. A damaged settings file is preserved, a warning is shown, and validated defaults are activated until an Administrator reviews and explicitly saves a replacement.
+
+## Remaining verification and approval
+
+Actual participant usability sessions and SUS results remain required. An eight-hour continuous run is separate from the completed one-minute smoke check. Administrator account editing is available, and the GitHub merge rule is saved. Final commit, review, CI, release tag and demo-laptop rehearsal remain release steps.
+
+## 16. Update an existing account
+
+An Administrator opens **Manage users → Update account**, enters a username and clicks **Load account**. Choose the role and enabled state, click **Review account changes…**, and confirm.
+
+The last enabled Administrator cannot be disabled or demoted. The change and audit record are saved in one transaction; audit failure cancels the change. Disabled accounts fail the next permission check and future sign-in. Sign out and in after a role change to refresh navigation. Existing passwords are preserved; no password reset or account deletion is provided.

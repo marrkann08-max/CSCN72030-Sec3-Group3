@@ -60,7 +60,7 @@ public partial class MainWindow
         {
             auth.Require(Permission.ManageUsers);
             if (roads is null || crewSnapshot is null) throw new InvalidOperationException("Wait for the first device reading.");
-            new CrewAssignmentWindow(auth, repository, logger, crewAssignments!, roads, () => crewSnapshot)
+            new CrewAssignmentWindow(auth, repository, logger, crewAssignments!, roads, () => crewSnapshot, fleet)
                 { Owner = this }.ShowDialog();
         }
         catch (Exception error) when (error is UnauthorizedAccessException or InvalidOperationException)

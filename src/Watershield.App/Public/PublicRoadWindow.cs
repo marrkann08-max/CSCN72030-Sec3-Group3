@@ -1,3 +1,5 @@
+using Watershield.Core.Operations;
+using Watershield.Devices.Operations;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -60,12 +62,17 @@ public sealed class PublicRoadWindow : Window
         {
             string data = Path.Combine(AppContext.BaseDirectory, "data");
             var network = RoadNetwork.Load(Path.Combine(data, "map", "roads.geojson"));
-            var devices = DeviceFactory.Create(Path.Combine(data, "scenarios", "light-snow"), network[0].Id,
-                network.Select(r => r.Id));
+            var devices = OperationalDeviceFactory.Create(Path.Combine(data, "scenarios", "light-snow"), network,
+                Path.Combine(data, "config", "fleet.csv")).Devices;
             system = new SystemManager(devices, network.Select(r => r.Id),
                 new RiskEngine(RiskOptions.Load(Path.Combine(data, "config", "risk.json"))), TimeSpan.FromSeconds(2),
                 uiContext: new DispatcherSynchronizationContext(Dispatcher));
-            system.CycleCompleted += snapshot => Update(network, snapshot);
+            system.CycleCompleted += snapshot =>
+            {
+                try { RoadServiceLedger.ApplyPublicTimes(network, Path.Combine(AppStorage.RootDirectory, "public-service-times.json")); }
+                catch (Exception error) when (error is IOException or System.Text.Json.JsonException or UnauthorizedAccessException) { /* Conditions still update; missing service evidence stays unavailable. */ }
+                Update(network, snapshot);
+            };
             system.PollingFailed += _ => Dispatcher.BeginInvoke(() => Unavailable());
             await system.StartAsync();
         }

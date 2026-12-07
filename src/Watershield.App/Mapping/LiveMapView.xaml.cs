@@ -245,6 +245,34 @@ public partial class LiveMapView : UserControl
         DetailsPanel.Children.Add(SubHeading("Last serviced"));
         DetailsPanel.Children.Add(new TextBlock { Text = details.LastServiceText });
 
+        DetailsPanel.Children.Add(SubHeading("Observed risk trend"));
+        if (model.SelectedTrend is { } trend)
+        {
+            DetailsPanel.Children.Add(Paragraph(trend.Assessment));
+            var chart = new Canvas { Height = 120, Background = Brushes.White, Margin = new Thickness(0, 8, 0, 8), ClipToBounds = true };
+            void DrawTrend()
+            {
+                chart.Children.Clear();
+                var points = trend.Samples;
+                if (points.Count < 2 || chart.ActualWidth <= 0) return;
+                var start = points[0].TimestampUtc;
+                double seconds = Math.Max((points[^1].TimestampUtc - start).TotalSeconds, 1);
+                double X(DateTimeOffset time) => 8 + (time - start).TotalSeconds / seconds * (chart.ActualWidth - 16);
+                for (int i = 1; i < points.Count; i++)
+                    if (points[i - 1].Score is int before && points[i].Score is int after)
+                        chart.Children.Add(new Line { X1 = X(points[i - 1].TimestampUtc), X2 = X(points[i].TimestampUtc),
+                            Y1 = 110 - before, Y2 = 110 - after, Stroke = Brushes.SteelBlue, StrokeThickness = 2 });
+                foreach (var marker in trend.Responses.Where(m => m.TimestampUtc >= start && m.TimestampUtc <= points[^1].TimestampUtc))
+                    chart.Children.Add(new Line { X1 = X(marker.TimestampUtc), X2 = X(marker.TimestampUtc), Y1 = 8, Y2 = 112,
+                        Stroke = Brushes.DarkOrange, StrokeThickness = 2, ToolTip = marker.Action + " at " + marker.TimestampUtc.ToLocalTime().ToString("HH:mm:ss") });
+            }
+            chart.SizeChanged += (_, _) => DrawTrend();
+            DetailsPanel.Children.Add(chart);
+            DetailsPanel.Children.Add(Paragraph("Risk 0–100 · blue: observed risk · orange: response time. Gaps mean unavailable readings. Observed changes do not prove the response caused them."));
+            foreach (var marker in trend.Responses.TakeLast(3))
+                DetailsPanel.Children.Add(Paragraph($"{marker.TimestampUtc.ToLocalTime():HH:mm:ss} · {marker.Action} · before {marker.BeforeScore}"));
+        }
+
         // nearest plows
         DetailsPanel.Children.Add(SubHeading("Nearest plows"));
         if (details.NearestVehicles.Count == 0)

@@ -26,4 +26,5 @@
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+<ItemGroup><PackageReference Include="coverlet.collector" Version="6.0.4"><PrivateAssets>all</PrivateAssets></PackageReference></ItemGroup>
 </Project>

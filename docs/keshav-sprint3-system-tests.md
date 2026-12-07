@@ -45,7 +45,7 @@ Run through the normal test adapter on a working development machine:
 dotnet test .\tests\Watershield.DeviceTests\Watershield.DeviceTests.csproj -c Release --filter "FullyQualifiedName~Sprint3ScenarioTests"
 ```
 
-## Integrated adapter verification — 7 December 2026
+## Integrated adapter verification â€” 7 December 2026
 
 The six scenario cases were rerun successfully through the normal MSTest adapter as part of the integrated solution run: 329 tests passed. Three additional live WPF role-view regression cases also passed, bringing the verified total to 332. This supersedes the earlier environment limitation for this run; it does not complete the manual published-app rehearsal below. See [integration verification](sprint3-integration-verification.md).
 
@@ -66,3 +66,5 @@ Complete this against the final integrated release candidate after teammate chan
 | Shutdown | Close the app cleanly and confirm no polling/app process remains | Not run |
 
 Use observed values rather than promising a particular CSV risk at an arbitrary time. Current gaps, including service-time integration and the complete dispatcher workflow, remain team dependencies. Add discovered defects to GitHub with reproduction steps; do not mark this rehearsal passed from automated model tests alone.
+
+The later [completion status](project-completion-status.md) records linked dispatch, service records, approval/override and response trends. Earlier tables above are historical.

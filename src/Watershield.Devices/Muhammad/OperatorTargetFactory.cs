@@ -22,21 +22,24 @@ public static class OperatorTargetFactory
     public static ControlTarget[] Create(IReadOnlyList<ISensor> devices)
     {
         string[] messages = DeviceFactory.SignMessages;
-        return
-        [
-            new(devices.OfType<SnowplowBladeController>().Single(),
-            [new("Raise blade", "SetBlade", "UP", "The blade will move to UP.", "Raise the snowplow blade", false),
-             new("Lower blade", "SetBlade", "DOWN", "The blade will move to DOWN.", "Lower the snowplow blade", false)]),
-            new(devices.OfType<SaltSpreaderController>().Single(),
-            [new("Set salt output", "SetSaltRate", "60", "Enter 0 to 100 % in steps of 5.", "Change salt spreader output")]),
-            new(devices.OfType<SnowplowRouteController>().Single(),
-            [new("Assign route", "AssignRoute", "R-02", "Available routes: R-01, R-02.", "Assign the selected route to the plow")]),
-            new(devices.OfType<VariableWarningSignController>().Single(),
-            [new("Activate warning", "SetMessage", "ICY ROAD AHEAD", string.Join(" / ", messages), "Display the selected warning message"),
-             new("Clear warning", "Deactivate", null, "The warning sign will be cleared.", "Deactivate the warning sign")]),
-            new(devices.OfType<DispatchController>().Single(),
-            [new("Dispatch plow", "Dispatch", "R-01", "Destination: R-01 or R-02. The plow must be available.", "Dispatch the plow to the destination"),
-             new("Recall plow", "Recall", null, "The plow must be dispatched.", "Recall the plow toward its depot")])
-        ];
+        ControlAction[] Actions(string kind) => kind switch
+        {
+            "blade" => [new("Raise blade", "SetBlade", "UP", "The selected vehicle blade will move to UP.", "Raise the snowplow blade", false),
+                new("Lower blade", "SetBlade", "DOWN", "The selected vehicle blade will move to DOWN.", "Lower the snowplow blade", false)],
+            "salt" => [new("Set salt output", "SetSaltRate", "60", "Enter 0 to 100 % in steps of 5.", "Change salt spreader output")],
+            "route" => [new("Assign route", "AssignRoute", "R-02", "Available routes: R-01, R-02. Recall a dispatched vehicle before reassigning.", "Assign the selected route to the plow")],
+            "sign" => [new("Activate warning", "SetMessage", "ICY ROAD AHEAD", string.Join(" / ", messages), "Display the selected warning message"),
+                new("Clear warning", "Deactivate", null, "The warning sign will be cleared.", "Deactivate the warning sign")],
+            "dispatch" => [new("Dispatch plow", "Dispatch", "R-01", "Destination: a mapped road ID, R-01 or R-02. Choose an Available vehicle; Out of Service vehicles are blocked.", "Dispatch the selected plow to the destination"),
+                new("Recall plow", "Recall", null, "The selected plow must be Dispatched.", "Recall the plow toward its depot")],
+            _ => []
+        };
+        string[] order = ["blade", "salt", "route", "sign", "dispatch"];
+        return devices.OfType<IActuator>()
+            .Select(device => new { Device = device, Kind = device.DeviceId.Split('-')[0] })
+            .Where(item => order.Contains(item.Kind))
+            .OrderBy(item => Array.IndexOf(order, item.Kind)).ThenBy(item => item.Device.DeviceId.Length)
+            .ThenBy(item => item.Device.DeviceId, StringComparer.Ordinal)
+            .Select(item => new ControlTarget(item.Device, Actions(item.Kind))).ToArray();
     }
 }

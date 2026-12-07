@@ -40,8 +40,8 @@ public partial class App : Application
 
             var window = new MainWindow(
                 username,
-                (actor, _) =>
-                    auth.Can(actor, Permission.Control),
+                (actor, device) =>
+                    auth.CanControlTarget(actor, device),
                 actor =>
                     auth.Can(actor, Permission.Acknowledge));
 

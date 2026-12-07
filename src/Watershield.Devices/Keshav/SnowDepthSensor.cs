@@ -111,14 +111,17 @@ public sealed class SnowDepthSensor : ISensor
         {
             var validReadings = new List<double>();
 
+            int rowNumber = 1;
             foreach (string row in File.ReadLines(fullPath).Skip(1))
             {
+                rowNumber++;
                 if (double.TryParse(row, NumberStyles.Float, CultureInfo.InvariantCulture, out double depth)
                     && double.IsFinite(depth)
                     && depth >= 0)
                 {
                     validReadings.Add(depth);
                 }
+                else EventRaised?.Invoke(new DeviceEvent(DeviceId, DateTimeOffset.UtcNow, $"Skipped invalid snow-depth row {rowNumber}."));
             }
 
             if (validReadings.Count == 0)

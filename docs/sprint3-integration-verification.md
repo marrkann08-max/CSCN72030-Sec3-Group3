@@ -58,7 +58,11 @@ Launch that built app directly:
 
 Append `--public` for the separate no-login light-snow public replay. It is not another process's live operator session.
 
-## Remaining release gates and known gaps
+## Historical integration record
+
+The results above describe the earlier integration. [Current completion status](project-completion-status.md) records the later dispatch, decision, trend, service and network work and supersedes the old gap list below.
+
+## Remaining release gates at that baseline
 
 - Commit/push this integration, obtain PR #33 review and successful CI, then merge it and rebuild from the final release commit/tag.
 - Rehearse the published app on the actual demo laptop; no manual rehearsal result is claimed here.

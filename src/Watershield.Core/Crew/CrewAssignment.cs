@@ -20,12 +20,37 @@ public sealed class CrewAssignmentStore(string path)
         if (assignment.SegmentIds.Any(id => !known.Contains(id)))
             throw new ArgumentException("Select roads from the current map.");
         var all = Load().Where(a => a.Username != assignment.Username).Append(assignment).ToArray();
+        Write(all);
+    }
+
+    /// <summary>Synchronizes existing crew bindings after an authorized dispatch or route assignment.</summary>
+    public int UpdateVehicleRoute(UserSession actor, string vehicleId, string routeId, string[] segmentIds, IEnumerable<string> knownSegments)
+    {
+        if (actor.Role is not (UserRole.Dispatcher or UserRole.Administrator))
+            throw new UnauthorizedAccessException("Only a Dispatcher or Administrator can reassign a vehicle route.");
+        if (routeId is not ("R-01" or "R-02")) throw new ArgumentException("Choose R-01 or R-02.");
+        var all = Load();
+        var known = knownSegments.ToHashSet(StringComparer.Ordinal);
+        if (segmentIds.Length == 0 || segmentIds.Any(id => !known.Contains(id))) throw new ArgumentException("Choose known route roads.");
+        int changed = 0;
+        for (int i = 0; i < all.Length; i++)
+            if (all[i].VehicleId == vehicleId)
+            {
+                all[i] = all[i] with { RouteId = routeId, SegmentIds = segmentIds };
+                Validate(all[i]); changed++;
+            }
+        if (changed > 0) Write(all);
+        return changed;
+    }
+
+    private void Write(IEnumerable<CrewAssignment> all)
+    {
         string destination = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(all.ToArray(), new JsonSerializerOptions { WriteIndented = true }));
             File.Move(temporary, destination, overwrite: true);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }

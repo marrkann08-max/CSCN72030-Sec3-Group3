@@ -94,7 +94,7 @@ public sealed class WpfSessionIntegrationTests
                     var heavyBlade = ((IEnumerable<ControlTarget>)selector.ItemsSource).Single(t => t.Device.DeviceId == "blade");
                     Assert.AreNotSame(blade.Device, heavyBlade.Device);
 
-                    var alarm = alarms.GetAll().Single(a => a.Kind == AlarmKind.RoadRisk && a.State != AlarmState.Cleared);
+                    var alarm = alarms.GetAll().First(a => a.Kind == AlarmKind.RoadRisk && a.State != AlarmState.Cleared);
                     var centre = Private<AlarmCentreWindow>(window, "alarmCentre");
                     var alarmGrid = Private<DataGrid>(centre, "list");
                     alarmGrid.SelectedItem = alarmGrid.Items.OfType<Alarm>().Single(a => a.Id == alarm.Id);
@@ -174,7 +174,7 @@ public sealed class WpfSessionIntegrationTests
     private static void CheckCurrentScenario(MainWindow window, SystemSnapshot snapshot, string label)
     {
         Assert.AreEqual(label, ((TextBlock)window.FindName("ScenarioStatus")).Text);
-        Assert.HasCount(13, snapshot.Devices);
+        Assert.HasCount(171, snapshot.Devices);
         Assert.IsTrue(snapshot.Devices.All(device => device.Status == DeviceStatus.Online && device.Quality == TelemetryQuality.Ok));
         CollectionAssert.AreEquivalent(snapshot.Devices.Select(d => d.DeviceId).ToArray(),
             window.ViewModel.Devices.Select(d => d.Id).ToArray());

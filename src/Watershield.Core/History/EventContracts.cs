@@ -16,7 +16,7 @@ public sealed record HistoryFilter(
 }
 
 public sealed record StoredUser(
-    string Username, string PasswordHash, string Role);
+    string Username, string PasswordHash, string Role, bool Enabled = true);
 
 /// <summary>Defines storage for append-only event history and local accounts.</summary>
 public interface IEventRepository
@@ -32,4 +32,5 @@ public interface IEventRepository
     bool HasUsers();
     bool TryBootstrap(StoredUser administrator);
     void AddUser(StoredUser user);
+    void UpdateUser(string actor, string username, string role, bool enabled) => throw new NotSupportedException("Account updates are not supported.");
 }

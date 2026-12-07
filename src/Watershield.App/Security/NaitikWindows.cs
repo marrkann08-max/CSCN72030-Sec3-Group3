@@ -107,9 +107,9 @@ public sealed class AccountWindow : Window
     {
         auth.Require(Permission.ManageUsers);
 
-        Title = "WATERSHIELD · Add user";
+        Title = "WATERSHIELD · Manage users";
         Width = 440;
-        Height = 400;
+        Height = 560;
         FontSize = 16;
 
         var panel = new StackPanel
@@ -156,7 +156,42 @@ public sealed class AccountWindow : Window
         foreach (var element in elements)
             panel.Children.Add(element);
 
-        Content = panel;
+        var tabs = new TabControl { Margin = new Thickness(12) };
+        tabs.Items.Add(new TabItem { Header = "Create account", Content = panel });
+        var edit = new StackPanel { Margin = new Thickness(16) };
+        var existingName = new TextBox();
+        var editRole = new ComboBox { ItemsSource = Enum.GetValues<UserRole>(), SelectedIndex = 0 };
+        var enabled = new CheckBox { Content = "Account enabled", IsChecked = true, Margin = new Thickness(0, 12, 0, 12) };
+        var editStatus = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var load = new Button { Content = "Load account", Padding = new Thickness(10), Margin = new Thickness(0, 10, 0, 12) };
+        var update = new Button { Content = "Review account changes…", IsEnabled = false, Padding = new Thickness(10), Margin = new Thickness(0, 12, 0, 12) };
+        string? loadedName = null;
+        existingName.TextChanged += (_, _) => { loadedName = null; update.IsEnabled = false; };
+        load.Click += (_, _) =>
+        {
+            try
+            {
+                var account = auth.FindAccount(existingName.Text);
+                if (account is null) { editStatus.Text = "Account not found."; return; }
+                loadedName = account.Value.Username; editRole.SelectedItem = account.Value.Role; enabled.IsChecked = account.Value.Enabled;
+                update.IsEnabled = true; editStatus.Text = "Restrictions apply at the next permission check. Sign out and in to refresh available screens.";
+            }
+            catch (Exception error) { editStatus.Text = error.Message; }
+        };
+        update.Click += async (_, _) =>
+        {
+            if (loadedName is null) return;
+            if (MessageBox.Show(this, $"Change {loadedName} to {editRole.SelectedItem}; enabled: {enabled.IsChecked == true}?",
+                "Confirm account changes", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            update.IsEnabled = false;
+            try { await auth.UpdateAccountAsync(loadedName, (UserRole)editRole.SelectedItem, enabled.IsChecked == true); editStatus.Text = "Account updated and audited."; }
+            catch (Exception error) { editStatus.Text = error.Message; }
+            finally { update.IsEnabled = loadedName is not null && auth.Can(auth.Current?.Username ?? "", Permission.ManageUsers); }
+        };
+        foreach (var element in new UIElement[] { new TextBlock { Text = "Existing username" }, existingName, load,
+            new TextBlock { Text = "Role" }, editRole, enabled, update, editStatus }) edit.Children.Add(element);
+        tabs.Items.Add(new TabItem { Header = "Update account", Content = edit });
+        Content = tabs;
 
         save.Click += async (_, _) =>
         {
@@ -236,7 +271,7 @@ public sealed class HistoryWindow : Window
             ItemsSource = new[]
             {
                 "All", "Telemetry", "Risk", "Alarm",
-                "Command", "Decision", "Audit"
+                "Command", "Decision", "DecisionResult", "Service", "Device", "Audit"
             },
             SelectedIndex = 0,
             Width = 120

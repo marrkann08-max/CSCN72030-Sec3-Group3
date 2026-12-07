@@ -1,3 +1,4 @@
+using Watershield.Core.Operations;
 using System.Windows;
 using System.Windows.Controls;
 using Watershield.Core.Contracts;
@@ -9,11 +10,11 @@ using Watershield.Core.Telemetry;
 
 namespace Watershield.App.Crew;
 
-/// <summary>Administrator setup for explicit crew/equipment bindings in the single-vehicle prototype.</summary>
+/// <summary>Administrator setup for explicit crew/equipment bindings for the configured vehicle fleet.</summary>
 public sealed class CrewAssignmentWindow : Window
 {
     public CrewAssignmentWindow(AuthService auth, IEventRepository repository, EventLogger logger,
-        CrewAssignmentStore store, IReadOnlyList<RoadSegment> network, Func<SystemSnapshot?> getSnapshot)
+        CrewAssignmentStore store, IReadOnlyList<RoadSegment> network, Func<SystemSnapshot?> getSnapshot, FleetSimulation? fleet = null)
     {
         auth.Require(Permission.ManageUsers);
         Title = "WATERSHIELD — Assign field crew"; Width = 650; Height = 780; MinWidth = 520; MinHeight = 500; FontSize = 16;
@@ -26,7 +27,7 @@ public sealed class CrewAssignmentWindow : Window
         var trusted = snapshot?.Devices.Where(Trusted).ToArray() ?? [];
         ComboBox Select(string label, string key)
         {
-            var select = new ComboBox { ItemsSource = trusted.Where(d => d.LatestPacket!.Values.ContainsKey(key)).ToArray(),
+            var select = new ComboBox { ItemsSource = trusted.Where(d => d.LatestPacket!.Values.ContainsKey(key) && (key != "vehicle_id" || d.LatestPacket.Values.ContainsKey("latitude"))).ToArray(),
                 DisplayMemberPath = "Name", SelectedIndex = 0, MinHeight = 30 };
             Add(label, select); return select;
         }
@@ -42,7 +43,24 @@ public sealed class CrewAssignmentWindow : Window
             .GetValueOrDefault("route_id")?.Value.ToString() ?? "Current route unavailable";
         route.SelectionChanged += (_, _) => DescribeRoute(); DescribeRoute();
         var roads = new ListBox { ItemsSource = network, DisplayMemberPath = "Name", SelectionMode = SelectionMode.Multiple, Height = 160 };
-        Add("Route roads (select one or more)", roads);
+        Add(fleet is null ? "Route roads (select one or more)" : "Predefined route roads", roads);
+        if (fleet is not null)
+        {
+            void SelectRoads()
+            {
+                roads.SelectedItems.Clear();
+                foreach (var road in network.Where(r => fleet.RouteSegments((string)assignedRoute.SelectedItem).Contains(r.Id))) roads.SelectedItems.Add(road);
+            }
+            assignedRoute.SelectionChanged += (_, _) => SelectRoads(); SelectRoads();
+            roads.IsHitTestVisible = false; roads.Focusable = false;
+        }
+        void MatchEquipment()
+        {
+            string? selectedId = (vehicle.SelectedItem as DeviceSnapshot)?.LatestPacket?.Values.GetValueOrDefault("vehicle_id")?.Value.ToString();
+            foreach (var picker in new[] { route, blade, salt })
+                picker.SelectedItem = picker.Items.OfType<DeviceSnapshot>().FirstOrDefault(d => d.LatestPacket?.Values.GetValueOrDefault("vehicle_id")?.Value.ToString() == selectedId);
+        }
+        vehicle.SelectionChanged += (_, _) => MatchEquipment(); MatchEquipment();
         var feedback = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 8) };
         var save = new Button { Content = "Save assignment", Padding = new Thickness(12, 8, 12, 8) };
         var remove = new Button { Content = "Remove this crew member’s assignment", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 8, 0, 0) };
@@ -67,6 +85,10 @@ public sealed class CrewAssignmentWindow : Window
                 var v = Current(vehicle); var r = Current(route); var b = Current(blade); var s = Current(salt);
                 string Text(DeviceSnapshot d, string key) => d.LatestPacket!.Values.GetValueOrDefault(key)?.Value.ToString()
                     ?? throw new InvalidOperationException("Selected equipment has no current value.");
+                string chosenVehicle = Text(v, "vehicle_id");
+                foreach (var equipment in new[] { r, b, s })
+                    if (equipment.LatestPacket!.Values.TryGetValue("vehicle_id", out var equipmentVehicle) && equipmentVehicle.Value.ToString() != chosenVehicle)
+                        throw new ArgumentException("Choose route, blade and salt equipment belonging to the selected vehicle.");
                 var assignment = new CrewAssignment(crew, Text(v, "vehicle_id"), v.DeviceId, (string)assignedRoute.SelectedItem,
                     r.DeviceId, b.DeviceId, s.DeviceId, roads.SelectedItems.Cast<RoadSegment>().Select(road => road.Id).ToArray());
                 store.Save(auth.Current!, assignment, network.Select(road => road.Id));

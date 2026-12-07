@@ -116,6 +116,7 @@ public sealed class AuthService
     private readonly IEventRepository repository;
     private readonly EventLogger logger;
     private readonly SemaphoreSlim gate = new(1, 1);
+    private readonly object sessionGate = new();
 
     public UserSession? Current { get; private set; }
 
@@ -139,7 +140,7 @@ public sealed class AuthService
 
         try
         {
-            Current = null;
+            SetCurrent(null);
 
             return await Task.Run(() =>
             {
@@ -147,7 +148,7 @@ public sealed class AuthService
                     repository.FindUser(username.Trim());
 
                 bool valid =
-                    user is not null
+                    user is not null && user.Enabled
                     && Passwords.Verify(
                         password, user.PasswordHash)
                     && Enum.TryParse<UserRole>(
@@ -155,9 +156,9 @@ public sealed class AuthService
                     && Enum.IsDefined(parsed);
 
                 if (valid)
-                    Current = new UserSession(
+                    SetCurrent(new UserSession(
                         user!.Username,
-                        Enum.Parse<UserRole>(user.Role));
+                        Enum.Parse<UserRole>(user.Role)));
 
                 logger.Log(
                     "Authentication", "Audit",
@@ -231,22 +232,72 @@ public sealed class AuthService
         });
     }
 
-    public bool Can(
-        string username, Permission permission) =>
-        Current?.Username == username
-        && Current.Allows(permission);
+    private void SetCurrent(UserSession? session) { lock (sessionGate) Current = session; }
+
+    public bool Can(string username, Permission permission)
+    {
+        var observed = Current;
+        if (observed?.Username != username) return false;
+        try
+        {
+            var stored = repository.FindUser(username);
+            lock (sessionGate)
+            {
+                // A concurrent logout/login must not be overwritten by this earlier permission lookup.
+                if (!ReferenceEquals(Current, observed)) return false;
+                if (stored is null || !stored.Enabled || !Enum.TryParse<UserRole>(stored.Role, out var role) || !Enum.IsDefined(role))
+                { Current = null; return false; }
+                if (observed.Role != role) Current = new(stored.Username, role);
+                return Current!.Allows(permission);
+            }
+        }
+        catch (Exception error) when (error is System.Data.Common.DbException or IOException or UnauthorizedAccessException)
+        { return false; }
+    }
+
+    public (string Username, UserRole Role, bool Enabled)? FindAccount(string username)
+    {
+        Require(Permission.ManageUsers);
+        var stored = repository.FindUser(username.Trim());
+        return stored is null ? null : (stored.Username, Enum.Parse<UserRole>(stored.Role), stored.Enabled);
+    }
+
+    public async Task UpdateAccountAsync(string username, UserRole role, bool enabled)
+    {
+        Require(Permission.ManageUsers);
+        ValidateUsername(username);
+        if (!Enum.IsDefined(role)) throw new ArgumentException("Choose a valid role.");
+        string actor = Current!.Username;
+        await Task.Run(() =>
+        {
+            lock (sessionGate)
+            {
+                if (Current?.Username != actor) throw new UnauthorizedAccessException("The Administrator session changed.");
+                Require(Permission.ManageUsers);
+                repository.UpdateUser(actor, username.Trim(), role.ToString(), enabled);
+            }
+        });
+    }
+
+    public bool CanControlTarget(string username, string deviceId) => Can(username, Permission.Control)
+        && (!(deviceId.StartsWith("dispatch", StringComparison.Ordinal) || deviceId.StartsWith("route", StringComparison.Ordinal))
+            || Current?.Role is UserRole.Dispatcher or UserRole.Administrator);
 
     public void Require(Permission permission)
     {
-        if (Current?.Allows(permission) != true)
+        if (Current is not { } session || !Can(session.Username, permission))
             throw new UnauthorizedAccessException(
                 "Your role cannot perform this action.");
     }
 
     public void Logout()
     {
-        string user = Current?.Username ?? "Unknown";
-        Current = null;
+        string user;
+        lock (sessionGate)
+        {
+            user = Current?.Username ?? "Unknown";
+            Current = null;
+        }
 
         logger.Log(
             "Authentication", "Audit", "Info",

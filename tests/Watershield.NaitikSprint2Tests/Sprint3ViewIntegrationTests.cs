@@ -1,3 +1,6 @@
+using Watershield.App.Alarms;
+using Watershield.App.Controls;
+using Watershield.Core.Controls;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
@@ -24,6 +27,7 @@ public sealed class Sprint3ViewIntegrationTests
     [TestMethod]
     [DataRow(UserRole.Administrator)]
     [DataRow(UserRole.Operator)]
+    [DataRow(UserRole.Dispatcher)]
     [DataRow(UserRole.FieldCrew)]
     public async Task SharedSession_UsesSavedSettingsAndFeedsRoleViews(UserRole role)
     {
@@ -61,9 +65,9 @@ public sealed class Sprint3ViewIntegrationTests
                     if (role == UserRole.FieldCrew)
                         new CrewAssignmentStore(Path.Combine(folder, "crew-assignments.json")).Save(
                             new("admin", UserRole.Administrator),
-                            new(actor, "PLOW-04", "vehicle-gps", "R-01", "route", "blade", "salt", [roads[0].Id]),
+                            new(actor, "PLOW-04", "vehicle", "R-01", "route", "blade", "salt", [roads[0].Id]),
                             roads.Select(r => r.Id));
-                    window = new MainWindow(actor, (user, _) => auth.Can(user, Permission.Control),
+                    window = new MainWindow(actor, (user, device) => auth.CanControlTarget(user, device),
                         user => auth.Can(user, Permission.Acknowledge)) { ShowInTaskbar = false, Opacity = 0 };
                     var snapshots = new List<SystemSnapshot>();
                     window.SystemStarted += system => system.CycleCompleted += snapshots.Add;
@@ -75,6 +79,13 @@ public sealed class Sprint3ViewIntegrationTests
                     Assert.AreEqual(role == UserRole.Administrator, buttons.Any(b => Equals(b.Content, "Settings")));
                     Assert.AreEqual(role == UserRole.Administrator, buttons.Any(b => Equals(b.Content, "Assign crew")));
                     Assert.AreEqual(role != UserRole.FieldCrew, window.ViewModel.CanAccessControls);
+                    var controlPanel = (OperatorControlsPanel)window.FindName("OperatorPanel");
+                    var targets = ((ListBox)controlPanel.FindName("DeviceSelector")).Items.Cast<ControlTarget>().ToArray();
+                    if (role == UserRole.FieldCrew) Assert.IsEmpty(targets);
+                    if (role == UserRole.Operator) Assert.IsFalse(targets.Any(t => t.Device.DeviceId.StartsWith("dispatch") || t.Device.DeviceId.StartsWith("route")));
+                    var centre = Private<AlarmCentreWindow>(window, "alarmCentre");
+                    Assert.AreEqual(role is UserRole.Dispatcher or UserRole.Administrator ? Visibility.Visible : Visibility.Collapsed,
+                        Private<StackPanel>(centre, "decisionPanel").Visibility);
                     buttons.Single(b => Equals(b.Content, "Public view")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var publicWindow = window.OwnedWindows.OfType<PublicRoadWindow>().Single();
                     publicWindow.Opacity = 0;
@@ -86,7 +97,12 @@ public sealed class Sprint3ViewIntegrationTests
                         var crew = window.OwnedWindows.OfType<FieldCrewWindow>().Single();
                         crew.Opacity = 0;
                         await Until(() => Private<FieldCrewStatus?>(crew, "latest")?.Roads.Count > 0);
-                        Assert.AreEqual("PLOW-04", Private<FieldCrewStatus>(crew, "latest").Vehicle);
+                        var status = Private<FieldCrewStatus>(crew, "latest");
+                        Assert.AreEqual("PLOW-04", status.Vehicle);
+                        Assert.AreEqual("AVAILABLE", status.VehicleStatus);
+                        Assert.AreEqual("UP", status.Blade);
+                        Assert.AreEqual(snapshots[^1].Devices.Single(d => d.DeviceId == "salt").LatestPacket!.Values["salt_rate"].Value + " %", status.Salt);
+                        Assert.IsNotNull(status.Position);
                         Assert.IsFalse(buttons.Any(b => Equals(b.Content, "Settings") || Equals(b.Content, "Assign crew")));
                         // Removing this account's assignment clears the existing route on the next shared poll.
                         new CrewAssignmentStore(Path.Combine(folder, "crew-assignments.json")).Remove(new("admin", UserRole.Administrator), actor);

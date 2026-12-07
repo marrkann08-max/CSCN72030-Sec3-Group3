@@ -1,3 +1,7 @@
+using Watershield.Core.Operations;
+using Watershield.Core.Recommendations;
+using Watershield.Core.History;
+using Watershield.Devices.Operations;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -26,6 +30,13 @@ public partial class MainWindow : Window
     private TimeSpan pollingInterval = TimeSpan.FromSeconds(2);
     private RiskOptions riskOptions = new();
     private RiskEngine? riskEngine;
+    private FleetSimulation? fleet;
+    private RoadServiceLedger? serviceLedger;
+    private EventLogger? eventLogger;
+    private Func<string, bool> mayDecide = _ => false;
+    private SystemSnapshot? latestSnapshot;
+    private ResponseTracker responses = new();
+    private string? configurationWarning;
     private string activeScenario = "light-snow";
     private SystemSettingsService? settingsService;
 
@@ -75,6 +86,7 @@ public partial class MainWindow : Window
             EnsureAlarmCentre();
             string scenarioFolder = Path.Combine(dataFolder, "scenarios", scenario);
             DeviceFactory.ValidateScenario(scenarioFolder, roads[0].Id, roads.Select(road => road.Id));
+            var replacement = OperationalDeviceFactory.Create(scenarioFolder, roads, Path.Combine(dataFolder, "config", "fleet.csv"));
 
             // Keep the current polling system and radio selection until every replacement
             // file and header has been opened successfully.
@@ -82,27 +94,87 @@ public partial class MainWindow : Window
             publicRoads?.Unavailable();
             crewSnapshot = null;
             crewWindow?.Unavailable("Waiting for current scenario readings");
-            if (system is not null) await system.DisposeAsync();
+            if (system is not null) { logBindings?.Detach(system); await system.DisposeAsync(); }
             system = null;
 
             var risk = new RiskEngine(riskOptions);
             riskEngine = risk;
-            var devices = DeviceFactory.Create(scenarioFolder, roads[0].Id, roads.Select(road => road.Id));
-            ControlTarget[] targets = OperatorTargetFactory.Create(devices);
+            var devices = replacement.Devices;
+            fleet = replacement.Fleet;
+            fleet.Serviced += service =>
+            {
+                try { serviceLedger?.Record(service); }
+                catch (IOException error) { ProblemText.Text = "Service export warning: " + error.Message; }
+            };
+            responses = new ResponseTracker { ExpectedInterval = pollingInterval, EvaluationPeriod = TimeSpan.FromSeconds(settingsService?.Load().ResponseWindowSeconds ?? 120) };
+            latestSnapshot = null;
+            ControlTarget[] targets = OperatorTargetFactory.Create(devices).Where(t => canControl(authenticatedUser, t.Device.DeviceId)).ToArray();
             string user = authenticatedUser;
             var controls = new OperatorControls(canControl);
             ConnectCommandLogging(controls);
             OperatorPanel.Configure(controls, user, targets);
+            controls.Completed += (request, actor, feedback) =>
+            {
+                if (feedback.Result?.Outcome != CommandOutcome.Success || fleet is null) return;
+                var kind = request.Action == "AssignRoute" ? "route" : "dispatch";
+                var vehicle = fleet.Vehicles.FirstOrDefault(v => FleetSimulation.ControllerId(kind, v.VehicleId) == request.Device.DeviceId);
+                if (vehicle is null || request.Action is not ("Dispatch" or "AssignRoute")) return;
+                if (crewAuth?.Current is { Role: Watershield.Core.Security.UserRole.Dispatcher or Watershield.Core.Security.UserRole.Administrator } session)
+                {
+                    try
+                    {
+                        int changed = crewAssignments?.UpdateVehicleRoute(session, vehicle.VehicleId, vehicle.RouteId,
+                            fleet.RouteSegments(vehicle.RouteId), roads.Select(r => r.Id)) ?? 0;
+                        if (changed > 0) eventLogger?.Log(vehicle.VehicleId, "Audit", "Info", actor, "Crew route synchronized with vehicle assignment", new { vehicle.RouteId, Changed = changed });
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+                    { ProblemText.Text = "Vehicle command succeeded, but crew assignment could not be updated: " + error.Message; }
+                }
+                if (request.Action == "Dispatch" && latestSnapshot?.Risks.GetValueOrDefault(vehicle.Destination)?.Score is int before)
+                    responses.Mark(vehicle.Destination, DateTimeOffset.UtcNow, before, "Dispatch " + vehicle.VehicleId, actor);
+            };
+            // Observer only: SubmitCore has already authorized, confirmed and executed this command.
+            // This listener appends history markers and never executes commands or edits crew assignments.
+            controls.Completed += (request, actor, feedback) =>
+            {
+                if (feedback.Result?.Outcome != CommandOutcome.Success || latestSnapshot is null || fleet is null) return;
+                string? segment = null;
+                if (request.Action is "SetMessage" or "Deactivate")
+                    segment = roads.FirstOrDefault(r => FleetSimulation.SignId(r.Id, roads[0].Id) == request.Device.DeviceId)?.Id;
+                else if (request.Action is "SetBlade" or "SetSaltRate" or "Recall")
+                {
+                    string kind = request.Action == "SetBlade" ? "blade" : request.Action == "SetSaltRate" ? "salt" : "dispatch";
+                    segment = fleet.Vehicles.FirstOrDefault(v => FleetSimulation.ControllerId(kind, v.VehicleId) == request.Device.DeviceId)?.Destination;
+                }
+                if (!string.IsNullOrEmpty(segment) && latestSnapshot.Risks.GetValueOrDefault(segment)?.Score is int before)
+                    responses.Mark(segment, DateTimeOffset.UtcNow, before, request.Effect, actor);
+            };
+            var decisions = new DecisionWorkflow(mayDecide, controls, decision => eventLogger?.Log(decision.SegmentId, "Decision", "Info",
+                decision.User, decision.Override ? "Recommendation overridden" : "Recommendation approved", decision, decision.TimestampUtc) == true,
+                currentSnapshot: () => latestSnapshot);
+            alarmCentre!.ConfigureDecisions((alarm, overriding, reason, warningOnly) =>
+            {
+                if (latestSnapshot is null) return new(false, "Wait for current readings.", []);
+                var recommendation = new RecommendationService().Recommend(alarm, latestSnapshot, roads);
+                var plan = DecisionWorkflow.Plan(recommendation, alarm.Source, devices.OfType<IActuator>().ToArray(), roads[0].Id, warningOnly);
+                var outcome = decisions.Execute(alarm, latestSnapshot, authenticatedUser, overriding, reason, plan,
+                    prompt => MessageBox.Show(alarmCentre, prompt, "Confirm response plan", MessageBoxButton.YesNo,
+                        MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes);
+                eventLogger?.Log(alarm.Source, "DecisionResult", outcome.Completed ? "Info" : "Warning", authenticatedUser, outcome.Message, outcome);
+                return outcome;
+            }, () => mayDecide(authenticatedUser));
             system = new SystemManager(devices, roads.Select(road => road.Id), risk, pollingInterval,
                 uiContext: new DispatcherSynchronizationContext(Dispatcher));
 
-            var model = new MapViewModel(roads);
+            var model = new MapViewModel(roads, responses);
             var map = new LiveMapView(model);
             MapHost.Content = map;
             model.Select(roads[0].Id); // open on the monitored road so there's something to see straight away
 
             system.CycleCompleted += snapshot =>
             {
+                latestSnapshot = snapshot;
+                serviceLedger?.Apply(roads);
                 publicRoads?.Update(roads, snapshot);
                 ViewModel.SetSession(authenticatedUser, canControl(authenticatedUser, ""));
                 ViewModel.ApplySnapshot(snapshot);
@@ -140,6 +212,7 @@ public partial class MainWindow : Window
                 crewSnapshot = null;
                 crewWindow?.Unavailable("Current readings unavailable");
             }
+            if (system is null) MapHost.Content = new TextBlock { Text = "Map unavailable. Check scenario, fleet, map and configuration files. " + error.Message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24) };
             ViewModel.ReportError("Could not switch scenario. " + error.Message);
             ScenarioStatus.Text = ScenarioLabel(activeScenario);
             foreach (RadioButton option in ScenarioPicker.Children.OfType<RadioButton>())
@@ -239,7 +312,7 @@ public partial class MainWindow : Window
             await sessionGate.WaitAsync();
             try
             {
-                if (system is not null) await system.DisposeAsync();
+                if (system is not null) { logBindings?.Detach(system); await system.DisposeAsync(); }
                 system = null;
             }
             finally { sessionGate.Release(); }

@@ -16,8 +16,11 @@ public partial class MainWindow
 
     public void ConfigureServices(AuthService auth, IEventRepository repository, EventLogger logger)
     {
+        eventLogger = logger;
+        mayDecide = actor => auth.Can(actor, Permission.ApproveRecommendation);
+        serviceLedger = new Watershield.Core.Operations.RoadServiceLedger(repository, logger, Path.Combine(AppStorage.RootDirectory, "public-service-times.json"));
         ConfigureCrew(auth);
-        logBindings = new EventLogBindings(logger);
+        logBindings = new EventLogBindings(logger, TimeSpan.FromSeconds(10));
         SystemStarted += logBindings.Attach;
         AlarmChanged += logBindings.LogAlarm;
         void ReportStatus(string message)
@@ -62,6 +65,12 @@ public partial class MainWindow
                 $"Changed {name}: {oldValue} -> {newValue}", new { oldValue, newValue }));
         SystemSettings saved = settingsService.Load(RiskOptions.Load(Path.Combine(dataFolder, "config", "risk.json")));
         ApplySettings(saved);
+        if (settingsService.LoadWarning is string warning)
+        {
+            configurationWarning = warning;
+            ProblemText.Text = warning;
+            logger.Log("SystemSettings", "Audit", "Warning", authenticatedUser, warning);
+        }
         if (auth.Can(authenticatedUser, Permission.ManageSettings))
         {
             AddButton("Settings", () => new SettingsWindow(settingsService, authenticatedUser, ApplySettings) { Owner = this }.ShowDialog());
@@ -75,6 +84,9 @@ public partial class MainWindow
     {
         pollingInterval = TimeSpan.FromSeconds(settings.PollingIntervalSeconds);
         riskOptions = settings.Risk;
+        responses.ExpectedInterval = pollingInterval;
+        configurationWarning = settingsService?.LoadWarning;
+        responses.EvaluationPeriod = TimeSpan.FromSeconds(settings.ResponseWindowSeconds);
         system?.UpdatePollingInterval(pollingInterval);
         riskEngine?.UpdateOptions(riskOptions);
         PollingText.Text = $"Polling every {pollingInterval.TotalSeconds:0} s";

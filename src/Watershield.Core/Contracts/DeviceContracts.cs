@@ -21,3 +21,6 @@ public interface IDevice
 }
 public interface ISensor : IDevice { TelemetryPacket ReadTelemetry(); }
 public interface IActuator : ISensor { CommandResult Execute(ControlCommand command); }
+
+/// <summary>Explains operational unavailability separately from device connection status.</summary>
+public interface IOperationalAvailability { bool CanSelect { get; } string AvailabilityReason { get; } }

@@ -20,7 +20,7 @@ public sealed class OperatorControlsTests
 
         Assert.IsTrue(feedback.Cancelled);
         Assert.IsNull(feedback.Result);
-        Assert.AreEqual(0, device.Commands.Count);
+        Assert.IsEmpty(device.Commands);
         Assert.AreEqual("UP", device.State);
     }
 

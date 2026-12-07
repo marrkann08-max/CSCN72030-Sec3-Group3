@@ -69,6 +69,7 @@ public sealed class SystemManager : IAsyncDisposable
         this.clock = clock ?? TimeProvider.System;
         this.uiContext = uiContext;
         Telemetry = new TelemetryManager(this.devices, interval, this.clock);
+        foreach (var device in this.devices) device.EventRaised += RelayDeviceEvent;
     }
 
     /// <summary>The telemetry manager polling this device set; use it to read snapshots between cycles.</summary>
@@ -92,6 +93,8 @@ public sealed class SystemManager : IAsyncDisposable
 
     /// <summary>Raised after every polling cycle with the device snapshots and segment risk assessments.</summary>
     public event Action<SystemSnapshot>? CycleCompleted;
+    public event Action<DeviceEvent>? DeviceEventRaised;
+    private void RelayDeviceEvent(DeviceEvent item) => DeviceEventRaised?.Invoke(item);
 
     /// <summary>Raised from the polling thread when a cycle throws (for example a listener fails). Polling keeps going.</summary>
     public event Action<Exception>? PollingFailed;
@@ -153,6 +156,7 @@ public sealed class SystemManager : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await StopAsync();
+        foreach (var device in devices) device.EventRaised -= RelayDeviceEvent;
         lifecycle.Dispose();
     }
 

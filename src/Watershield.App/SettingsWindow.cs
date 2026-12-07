@@ -13,6 +13,7 @@ public sealed class SettingsWindow : Window
     private readonly string username;
     private readonly Action<SystemSettings> apply;
     private readonly TextBox polling = Input();
+    private readonly TextBox response = Input();
     private readonly TextBox elevated = Input();
     private readonly TextBox high = Input();
     private readonly TextBox critical = Input();
@@ -31,6 +32,7 @@ public sealed class SettingsWindow : Window
         MinWidth = 480;
 
         SystemSettings settings = service.Load();
+        response.Text = settings.ResponseWindowSeconds.ToString(CultureInfo.InvariantCulture);
         polling.Text = settings.PollingIntervalSeconds.ToString(CultureInfo.InvariantCulture);
         elevated.Text = settings.Risk.ElevatedMinimum.ToString(CultureInfo.InvariantCulture);
         high.Text = settings.Risk.HighMinimum.ToString(CultureInfo.InvariantCulture);
@@ -42,6 +44,7 @@ public sealed class SettingsWindow : Window
         AddField(panel, "Elevated risk threshold (1–99)", elevated);
         AddField(panel, "High risk threshold (above Elevated)", high);
         AddField(panel, "Critical risk threshold (above High; up to 100)", critical);
+        AddField(panel, "Response observation period (seconds; 10–3600)", response);
         panel.Children.Add(feedback);
         var save = new Button { Content = "Save settings", Padding = new Thickness(14, 8, 14, 8), HorizontalAlignment = HorizontalAlignment.Left };
         save.Click += (_, _) => Save();
@@ -58,13 +61,15 @@ public sealed class SettingsWindow : Window
             || !TryInteger(critical.Text, out int criticalValue))
         { feedback.Text = "Risk thresholds must be whole numbers."; return; }
 
+        if (!TryInteger(response.Text, out int responseSeconds) || responseSeconds is < 10 or > 3600)
+        { feedback.Text = "Response observation period must be 10 to 3600 seconds."; return; }
         SystemSettings current = service.Load();
         var replacement = new SystemSettings(seconds, current.Risk with
         {
             ElevatedMinimum = elevatedValue,
             HighMinimum = highValue,
             CriticalMinimum = criticalValue
-        });
+        }) { ResponseWindowSeconds = responseSeconds };
         if (!service.TrySave(username, replacement, out string message))
         { feedback.Text = message; return; }
 
