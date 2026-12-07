@@ -47,8 +47,7 @@ public partial class MainWindow
             AddButton("Manage users", () => new AccountWindow(auth) { Owner = this }.ShowDialog());
         if (auth.Can(authenticatedUser, Permission.ManageSettings))
         {
-            string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "WATERSHIELD", "settings.json");
+            string settingsPath = Path.Combine(AppStorage.RootDirectory, "settings.json");
             settingsService = new SystemSettingsService(settingsPath,
                 actor => auth.Can(actor, Permission.ManageSettings),
                 (actor, name, oldValue, newValue) => logger.Log("SystemSettings", "Audit", "Info", actor,
