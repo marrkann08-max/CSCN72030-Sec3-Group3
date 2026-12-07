@@ -15,6 +15,7 @@ using Watershield.Devices.Muhammad;
 using Watershield.App.Controls;
 using Watershield.Core.Controls;
 using Watershield.App.ViewModels;
+using Watershield.Core.Settings;
 
 namespace Watershield.App;
 
@@ -22,7 +23,11 @@ namespace Watershield.App;
 public partial class MainWindow : Window
 {
     public DashboardViewModel ViewModel { get; } = new();
-    private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(2);
+    private TimeSpan pollingInterval = TimeSpan.FromSeconds(2);
+    private RiskOptions riskOptions = new();
+    private RiskEngine? riskEngine;
+    private string activeScenario = "light-snow";
+    private SystemSettingsService? settingsService;
 
     private readonly string dataFolder = Path.Combine(AppContext.BaseDirectory, "data");
     private readonly string authenticatedUser;
@@ -50,7 +55,7 @@ public partial class MainWindow : Window
             Source = ViewModel,
             Converter = new System.Windows.Controls.BooleanToVisibilityConverter()
         });
-        PollingText.Text = $"Polling every {PollingInterval.TotalSeconds:0} s";
+        PollingText.Text = $"Polling every {pollingInterval.TotalSeconds:0} s";
         Loaded += async (_, _) => await StartScenarioAsync("light-snow");
         Closing += OnClosing;
         foreach (RadioButton option in ScenarioPicker.Children.OfType<RadioButton>())
@@ -65,27 +70,26 @@ public partial class MainWindow : Window
         await sessionGate.WaitAsync();
         try
         {
-            OperatorPanel.IsEnabled = false;
-            // stop the old scenario's devices before starting the new set
-            if (system is not null)
-            {
-                await system.DisposeAsync();
-                system = null;
-            }
-
             roads ??= RoadNetwork.Load(Path.Combine(dataFolder, "map", "roads.geojson"));
             EnsureAlarmCentre();
-            var risk = new RiskEngine(RiskOptions.Load(Path.Combine(dataFolder, "config", "risk.json")));
+            string scenarioFolder = Path.Combine(dataFolder, "scenarios", scenario);
+            DeviceFactory.ValidateScenario(scenarioFolder, roads[0].Id, roads.Select(road => road.Id));
 
-            // the simulated sensors all sit on the first road for now; the other roads
-            // correctly show as Unavailable until they get their own sensors
-            var devices = DeviceFactory.Create(Path.Combine(dataFolder, "scenarios", scenario), roads[0].Id, roads.Select(road => road.Id));
+            // Keep the current polling system and radio selection until every replacement
+            // file and header has been opened successfully.
+            OperatorPanel.IsEnabled = false;
+            if (system is not null) await system.DisposeAsync();
+            system = null;
+
+            var risk = new RiskEngine(riskOptions);
+            riskEngine = risk;
+            var devices = DeviceFactory.Create(scenarioFolder, roads[0].Id, roads.Select(road => road.Id));
             ControlTarget[] targets = OperatorTargetFactory.Create(devices);
             string user = authenticatedUser;
             var controls = new OperatorControls(canControl);
             ConnectCommandLogging(controls);
             OperatorPanel.Configure(controls, user, targets);
-            system = new SystemManager(devices, roads.Select(road => road.Id), risk, PollingInterval,
+            system = new SystemManager(devices, roads.Select(road => road.Id), risk, pollingInterval,
                 uiContext: new DispatcherSynchronizationContext(Dispatcher));
 
             var model = new MapViewModel(roads);
@@ -111,34 +115,41 @@ public partial class MainWindow : Window
 
             HealthText.Text = "Starting devices…";
             ProblemText.Text = "";
+            activeScenario = scenario;
+            ScenarioStatus.Text = ScenarioLabel(scenario);
             SystemStarted?.Invoke(system);
             await system.StartAsync();
         }
-        catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
         {
-            MapHost.Content = new TextBlock
-            {
-                Text = "Map unavailable\n\n" + error.Message,
-                Margin = new Thickness(40),
-                FontSize = 16,
-                TextWrapping = TextWrapping.Wrap,
-            };
-            HealthText.Text = "Not running";
             ProblemText.Text = error.Message;
-            ViewModel.ReportError("Could not start. Check scenario, map and configuration files. " + error.Message);
-            if (system is not null)
-            {
-                await system.DisposeAsync();
-                system = null;
-            }
+            ViewModel.ReportError("Could not switch scenario. " + error.Message);
+            ScenarioStatus.Text = ScenarioLabel(activeScenario);
+            foreach (RadioButton option in ScenarioPicker.Children.OfType<RadioButton>())
+                option.IsChecked = string.Equals((string)option.Tag, activeScenario, StringComparison.Ordinal);
         }
         finally
         {
+            if (!string.Equals(scenario, activeScenario, StringComparison.Ordinal))
+            {
+                ScenarioStatus.Text = ScenarioLabel(activeScenario);
+                foreach (RadioButton option in ScenarioPicker.Children.OfType<RadioButton>())
+                    option.IsChecked = string.Equals((string)option.Tag, activeScenario, StringComparison.Ordinal);
+            }
             sessionGate.Release();
             ScenarioPicker.IsEnabled = !closingAfterShutdown;
             switching = false;
         }
     }
+
+    private static string ScenarioLabel(string scenario) => scenario switch
+    {
+        "light-snow" => "Light snow",
+        "heavy-snow" => "Heavy snow",
+        "freezing-rain" => "Freezing rain",
+        _ => scenario
+    };
+
 
     public event Action<SystemManager>? SystemStarted;
 

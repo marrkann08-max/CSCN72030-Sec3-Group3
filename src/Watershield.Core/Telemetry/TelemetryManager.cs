@@ -20,7 +20,7 @@ public sealed class TelemetryManager
 
     private readonly object gate = new();
     private readonly ISensor[] devices;
-    private readonly TimeSpan staleAfter;
+    private TimeSpan staleAfter;
     private readonly TimeProvider clock;
     private readonly Dictionary<string, TelemetryPacket> latest = new();
     private readonly Dictionary<string, Queue<TelemetryPacket>> history = new();
@@ -46,6 +46,14 @@ public sealed class TelemetryManager
     }
 
     public event Action<IReadOnlyList<DeviceSnapshot>>? Updated;
+
+    /// <summary>Changes the freshness window used from the next telemetry cycle onward.</summary>
+    public void UpdatePollingInterval(TimeSpan interval)
+    {
+        if (interval <= TimeSpan.Zero || interval.Ticks > TimeSpan.MaxValue.Ticks / 3)
+            throw new ArgumentOutOfRangeException(nameof(interval));
+        lock (gate) staleAfter = interval * 3;
+    }
 
     public IReadOnlyList<DeviceSnapshot> Poll()
     {

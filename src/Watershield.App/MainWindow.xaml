@@ -48,6 +48,10 @@
                         <TextBlock Text="LAST UPDATE" FontSize="11" FontWeight="SemiBold" Foreground="#8FA7BB" />
                         <TextBlock x:Name="LastUpdate" Text="—" FontSize="15" FontWeight="SemiBold" Foreground="White" />
                     </StackPanel>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="ACTIVE SCENARIO" FontSize="11" FontWeight="SemiBold" Foreground="#8FA7BB" />
+                        <TextBlock x:Name="ScenarioStatus" Text="Starting…" FontSize="15" FontWeight="SemiBold" Foreground="White" />
+                    </StackPanel>
                     <Border Background="#3A2E12" BorderBrush="#C69214" BorderThickness="1" CornerRadius="6" Padding="10,5" VerticalAlignment="Center">
                         <TextBlock Text="Simulated data — prototype" FontSize="13" Foreground="#F5D68A" />
                     </Border>
