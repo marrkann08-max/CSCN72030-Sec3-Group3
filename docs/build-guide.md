@@ -52,15 +52,15 @@ dotnet test WATERSHIELD.sln --configuration Release --no-build
 
 **Expected result:**
 - The build succeeds with 0 errors. 3 MSTest analyzer warnings in `Watershield.DeviceTests` are known and harmless.
-- The tests show six `Passed!` lines and **287 tests, 0 failed**:
+- The tests show six `Passed!` lines and **295 tests, 0 failed** (counts at the verified commit; later merges add more):
 
 | Test project | Tests |
 | --- | --- |
-| Watershield.DeviceTests | 108 |
+| Watershield.DeviceTests | 114 |
 | Watershield.MuhammadTests | 14 |
 | Watershield.NaitikTests | 37 |
 | Watershield.HassnainSprint2Tests | 50 |
-| Watershield.NaitikSprint2Tests | 41 |
+| Watershield.NaitikSprint2Tests | 43 |
 | Watershield.PrishaSprint2Tests | 37 |
 
 GitHub Actions runs the same Release build and tests on every push and pull request (`.github/workflows/build.yml`).
@@ -105,8 +105,10 @@ The app looks for `data\` **next to the exe**, not in the current folder, so you
 
 | If this is missing | What you'll see |
 | --- | --- |
-| `data\map\roads.geojson` or `data\config\risk.json` | "Map unavailable" with the reason, and nothing polls. |
-| One scenario CSV | That device shows **Fault**; the rest keep working. |
+| `data\map\roads.geojson` | Nothing polls. The map area stays empty, and the status bar shows the error in red next to "Starting devices…". |
+| `data\config\risk.json` | An **Administrator** can't sign in: *"Could not run WATERSHIELD."* (it's read while loading settings). Other roles don't read it at all and use the default thresholds (known issue, reported on PR #30). |
+| A CSV of the **starting** scenario (light snow) | The app checks all 13 files before starting, so it won't start; the status bar names the missing file. |
+| A CSV of **another** scenario | Switching to that scenario is refused with *"Could not switch scenario. …"*; the current scenario keeps running. |
 
 ## 6. Launch without Visual Studio
 
@@ -124,32 +126,47 @@ If the normal build says .NET is missing, install the .NET 8 Desktop Runtime or 
 
 ## 7. Where the app stores its data
 
-- Database: `%LOCALAPPDATA%\WATERSHIELD\events.db`
-  (for example `C:\Users\<you>\AppData\Local\WATERSHIELD\events.db`).
-  It holds user accounts (passwords stored only as salted hashes), telemetry, risk, alarms, commands and audit events.
-- It is created on first start and kept between runs and between published copies.
-- **To start completely fresh** (new first Administrator, empty history), close the app and delete that folder. This
-  permanently removes all accounts and history on that PC.
-- The database grows quickly, because readings and risk are logged every 2 seconds (about 60 MB in 30 minutes of
-  running). Delete it between long demo sessions if disk space matters.
+By default the app keeps its data in `%LOCALAPPDATA%\WATERSHIELD\`
+(for example `C:\Users\<you>\AppData\Local\WATERSHIELD\`):
+
+| File | Holds |
+| --- | --- |
+| `events.db` | User accounts (passwords stored only as salted hashes), telemetry, risk, alarms, commands and audit events |
+| `settings.json` | Administrator settings (polling interval, risk thresholds); only exists after the first save |
+
+- Both are kept between runs and between published copies.
+- **Separate data folder:** set the `WATERSHIELD_APP_DATA_DIR` environment variable before starting the app to keep
+  the data somewhere else, e.g. a portable demo copy that shouldn't touch the normal accounts:
+  ```powershell
+  $env:WATERSHIELD_APP_DATA_DIR = "D:\watershield-demo-data"
+  .\publish\Watershield.App.exe
+  ```
+  The variable only affects apps started from that PowerShell window.
+- **To start completely fresh** (new first Administrator, empty history, default settings), close the app and delete the
+  data folder. This permanently removes all accounts, history and settings for that folder.
+- If an Administrator gets *"Could not run WATERSHIELD."* right after signing in, `settings.json` is probably damaged
+  (known issue, reported on PR #30). Delete just that file to get the defaults back.
+- The database grows quickly, because readings and risk are logged every polling cycle (about 60 MB in 30 minutes at
+  2 s). Delete it between long demo sessions if disk space matters.
 
 ## Verification record
 
 | Item | Value |
 | --- | --- |
-| Date | 6 December 2026 |
-| Tested commit | `main` at `464adffde8aa88eb08ad7fff82f6ed2b49e247fa` (Merge pull request #28) |
-| Method | Fresh `git clone` into a new folder, then sections 3–6 exactly as written |
+| Date | 7 December 2026 (first run 6 December on `464adff`) |
+| Tested commit | `7877809d27d9116f51bc582a4cf856b03166b820` (Merge pull request #30, the `main` state that PR #31 restores) |
+| Method | Fresh `git clone` into a new folder, then sections 3–7 exactly as written |
 | OS | Windows 11, build 10.0.26300, x64 |
 | Git | 2.51.0.windows.1 |
 | .NET SDK used | 10.0.404 (CI uses 8.0.x) |
 | .NET runtimes | Microsoft.NETCore.App 8.0.34, Microsoft.WindowsDesktop.App 8.0.34 |
 | Restore | Succeeded |
 | Release build | Succeeded, 0 errors, 3 known analyzer warnings |
-| Tests | 287 passed, 0 failed (108 + 50 + 37 + 14 + 37 + 41) |
+| Tests | 295 passed, 0 failed (114 + 50 + 37 + 14 + 37 + 43) |
 | Publish | Framework-dependent (26 MB, 74 files) and self-contained win-x64 (164 MB, 514 files) both succeeded |
 | Data files in output | `risk.json`, `roads.geojson` and 39 scenario CSVs present in both |
 | Launch | Both exes started from a different working folder and opened "WATERSHIELD · Sign in" |
+| Separate data folder | With `WATERSHIELD_APP_DATA_DIR` set, the self-contained exe created `events.db` in that folder |
 
 Not checked here: a PC with **no** .NET installed (the self-contained build is meant for that) and the final release tag,
 which doesn't exist yet. Repeat this record on the release commit and on the demo laptop.

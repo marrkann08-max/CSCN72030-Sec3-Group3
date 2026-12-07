@@ -17,6 +17,7 @@ says so on screen ("Simulated data — prototype").
 - **Controls:** blade, salt spreader, route, warning sign and dispatch commands with a confirmation step.
 - **Alarm Centre:** active alarms, acknowledgement, a Critical reminder and advisory suggested actions.
 - **History** (Administrator): filter recorded events and export them to CSV.
+- **Settings** (Administrator): polling interval and risk thresholds, applied without a restart and audited.
 - **Scenarios:** switch between light snow, heavy snow and freezing rain while the app is running.
 
 What isn't delivered yet is listed in the [user guide](docs/user-guide.md#not-in-this-build) and the
@@ -54,7 +55,7 @@ Each teammate's sprint notes are in `docs/` (`<name>-sprint<N>.md`).
 | `src/Watershield.App` | WPF application: sign-in, main window, dashboard, devices, map, controls, alarm centre, history |
 | `src/Watershield.Core` | Contracts, polling (`Telemetry`), risk engine, alarms, recommendations, operator controls, map model, history/SQLite, security |
 | `src/Watershield.Devices` | The 13 device classes, one folder per team member, plus `DeviceFactory` |
-| `tests/` | MSTest and xUnit test projects (287 tests) |
+| `tests/` | MSTest and xUnit test projects (295 tests at `7877809`) |
 | `data/scenarios/<scenario>` | 13 CSV files per scenario (light-snow, heavy-snow, freezing-rain) |
 | `data/map/roads.geojson` | 20 road segments from City of Kitchener open data |
 | `data/config/risk.json` | Risk weights and level thresholds |

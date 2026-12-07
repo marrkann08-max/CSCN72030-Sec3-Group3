@@ -18,10 +18,14 @@ The code has matching XML comments; this page explains how the pieces fit togeth
 `MainWindow.StartScenarioAsync(scenario)` does this every time the app starts and every time the scenario changes:
 
 1. Load the roads from `data/map/roads.geojson` (`RoadNetwork.Load`).
-2. `DeviceFactory.Create(data/scenarios/<scenario>, roads[0].Id, all road IDs)` creates the 13 devices. Nothing is read yet.
-3. `OperatorTargetFactory.Create(devices)` picks the 5 controllers out of that **same** set for the Controls panel.
-4. `new SystemManager(devices, all road IDs, riskEngine, 2 s, uiContext: dispatcher)`.
-5. `SystemManager.StartAsync()` calls `Initialize()` on each device (each loads its CSV), then starts polling.
+2. `DeviceFactory.ValidateScenario(...)` (Adil, PR #30) builds a throwaway device set and initializes it, to check that
+   all 13 files exist and have the right headers. If anything is wrong it throws, and the **old scenario keeps running**.
+3. Only now is the old `SystemManager` disposed.
+4. `DeviceFactory.Create(data/scenarios/<scenario>, roads[0].Id, all road IDs)` creates the real 13 devices. Nothing is read yet.
+5. `OperatorTargetFactory.Create(devices)` picks the 5 controllers out of that **same** set for the Controls panel.
+6. `new SystemManager(devices, all road IDs, new RiskEngine(riskOptions), pollingInterval, uiContext: dispatcher)`.
+   The interval (default 2 s) and risk options come from the Administrator settings when an Administrator is signed in.
+7. `SystemManager.StartAsync()` calls `Initialize()` on each device (each loads its CSV), then starts polling.
 
 | # | Device ID | Class (owner) | CSV file | Header | Telemetry keys (unit) |
 | --- | --- | --- | --- | --- | --- |
@@ -48,7 +52,7 @@ The other 19 roads have no sensors, so they correctly show as Unavailable. See [
 ## 2. How automatic polling feeds telemetry, risk and the GUI
 
 ```
-every 2 s (on the WPF UI thread)
+every polling interval, 2 s by default (on the WPF UI thread)
 SystemManager ──Poll()──▶ TelemetryManager ──ReadTelemetry()──▶ 13 devices
       │                        └─ DeviceSnapshot per device (quality, latest, age, last 20, error)
       ├─ RiskEngine.Evaluate(segment, readings) for every road  (Keshav)
@@ -78,7 +82,8 @@ SystemManager ──Poll()──▶ TelemetryManager ──ReadTelemetry()──
 Quality rules, in order:
 
 1. **Fault** if the device isn't Online, its last read threw, it has never produced a reading, or the timestamp is in the future.
-2. **Stale** if the reading is 3 or more polling intervals old (6 s at 2 s polling). This is the same limit the risk engine uses (REQ-FUN-007).
+2. **Stale** if the reading is 3 or more polling intervals old (6 s at 2 s polling). This is the same limit the risk engine
+   uses (REQ-FUN-007). When the interval is changed, the stale limit moves with it.
 3. Otherwise the reading's own quality, normally **Ok**.
 
 After a failed read, the last good reading is kept (for history) but is no longer trusted: its quality is Fault.
@@ -96,11 +101,12 @@ After a failed read, the last good reading is kept (for history) but is no longe
 
 | Action | Behaviour |
 | --- | --- |
-| `StartAsync()` | Initializes all devices and polls immediately, then every 2 s. Calling it again while running does nothing. |
-| `StopAsync()` | Cancels the timer, waits for the loop to finish, then calls `Shutdown()` on every device (all go Offline). A poll still queued on the UI thread is dropped, so nothing is published after stop. |
+| `StartAsync()` | Initializes all devices and polls immediately. After each cycle it waits one polling interval before the next. Calling it again while running does nothing. |
+| `UpdatePollingInterval(t)` | (Adil, PR #30) Changes the interval while running, without restarting devices. The current wait is cut short and the next cycle comes `t` after the change. The stale limit and risk freshness follow the new interval. |
+| `StopAsync()` | Cancels the wait, waits for the loop to finish, then calls `Shutdown()` on every device (all go Offline). A poll still queued on the UI thread is dropped, so nothing is published after stop. |
 | Restart | `StartAsync()` after a stop re-initializes the same devices (CSVs start from the top again). |
 | `DisposeAsync()` | Stop plus release. It can't be started again. |
-| Scenario switch | MainWindow disposes the old manager, then builds a new device set for the new scenario folder. |
+| Scenario switch | MainWindow validates the new scenario first (see §1). Only if that passes does it dispose the old manager and build a new device set. |
 | Closing the window | MainWindow waits for the stop to finish before the window actually closes. |
 
 Tests: `SystemManagerTests` (13 real devices in all three scenarios, stop/restart, broken listener, poll queued at stop)
@@ -136,8 +142,9 @@ The query took the first 20 records, so the roads are spread across the city rat
 **Coordinates.**
 - Geometry must be `LineString` or `MultiLineString` in WGS84 (EPSG:4326), longitude first.
 - Each line needs at least 2 points; each point needs a longitude (−180 to 180) and a latitude (−90 to 90).
-- Any broken file gives one `InvalidDataException` with the reason. If the map can't load, the Map tab shows
-  "Map unavailable" with that reason.
+- Any broken file gives one `InvalidDataException` with the reason. If the map can't load, nothing starts: the
+  status bar shows the reason in red and the map area stays empty. (Before PR #30 the map area said "Map unavailable";
+  bringing that message back was suggested in the #30 review.)
 - On screen, longitude is scaled by cos(latitude) so road shapes aren't stretched.
 - "Nearest plows" measures to the closest point **along** the road, not just its corner points.
 
@@ -155,5 +162,7 @@ The query took the first 20 records, so the roads are spread across the city rat
 - Only the first road has sensors; the other 19 always show Unavailable.
 - Last-service times aren't supplied yet (Naitik's logging module would need to provide them). The map always says "No recorded service".
 - The dispatched vehicle, assigned route and plow position aren't linked: each controller replays its own CSV.
-- The polling interval is fixed at 2 s; there is no settings screen yet (US-19).
-- The 2 s polling target and map timing were checked in tests and rehearsal, not measured as performance.
+- Administrator settings (PR #30) are only loaded when an Administrator signs in, so other roles always poll at 2 s
+  with default thresholds. Reported in the #30 review.
+- After each cycle the loop waits a full interval, so the real period is the interval plus the cycle time (small at 2 s).
+- The polling target and map timing were checked in tests and rehearsal, not measured as performance.

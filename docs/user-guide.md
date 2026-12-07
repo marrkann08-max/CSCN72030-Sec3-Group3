@@ -12,7 +12,7 @@ This guide describes the features in the final integrated build. Features that a
 
 To install or build the app, see the [build guide](build-guide.md).
 
-*Screenshots: build `464adff` (main), heavy-snow scenario unless noted. Captured from the real app windows using demo
+*Screenshots: build `7877809` (main after PR #30), heavy-snow scenario unless noted. Captured from the real app windows using demo
 accounts `admin.demo` and `crew.demo` on a throwaway database.*
 
 ---
@@ -37,12 +37,12 @@ Keep this password safe. There are no built-in demo accounts and no password res
 
 The Administrator creates other accounts with **Manage users** (username, a 12–256 character password, and a role).
 
-| Role | Dashboard, Devices, Map, Alarm Centre | Controls (send commands) | Acknowledge alarms | History and CSV export | Manage users |
-| --- | --- | --- | --- | --- | --- |
-| Operator | ✔ | ✔ | ✔ | — | — |
-| Dispatcher | ✔ | ✔ | ✔ | — | — |
-| Field Crew | ✔ | — | — | — | — |
-| Administrator | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Role | Dashboard, Devices, Map, Alarm Centre | Controls (send commands) | Acknowledge alarms | History and CSV export | Manage users | Settings |
+| --- | --- | --- | --- | --- | --- | --- |
+| Operator | ✔ | ✔ | ✔ | — | — | — |
+| Dispatcher | ✔ | ✔ | ✔ | — | — | — |
+| Field Crew | ✔ | — | — | — | — | — |
+| Administrator | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 
 Screens and buttons you aren't allowed to use are hidden. The app also checks permission again when you act, so a
 hidden action can't be triggered another way.
@@ -54,15 +54,16 @@ Click **Sign out** (top right) to end your session. This closes the app.
 ## 2. The main window
 
 Along the top:
-- **Header:** the scenario switcher, the **last update** time and the **Simulated data — prototype** label.
-- **Session bar:** your username and the buttons your role allows (**Alarm Centre (n)**, **History**, **Manage users**, **Sign out**).
+- **Header:** the scenario switcher, the **last update** time, the **active scenario** and the **Simulated data — prototype** label.
+- **Session bar:** your username and the buttons your role allows (**Alarm Centre (n)**, **History**, **Manage users**, **Settings**, **Sign out**).
 
 On the left: the **Dashboard**, **Devices**, **Map** and **Controls** tabs.
 
-At the bottom, the **status bar** shows device health (e.g. *"All 13 devices reporting"*), any faulty devices in red,
-and *"Polling every 2 s"*.
+At the bottom, the **status bar** shows device health (e.g. *"All 13 devices reporting"*), any faulty devices or errors
+in red, and the polling interval (e.g. *"Polling every 2 s"*).
 
-Readings refresh automatically every **2 seconds**. You never need to refresh by hand.
+Readings refresh automatically, every **2 seconds** by default (an Administrator can change this in
+[Settings](#9-administrator-settings)). You never need to refresh by hand.
 
 **Keyboard:**
 - Alt+D for Dashboard, Alt+M for Map, Alt+C for Controls.
@@ -70,9 +71,14 @@ Readings refresh automatically every **2 seconds**. You never need to refresh by
 
 ### Switching scenario
 
-Click **Light snow**, **Heavy snow** or **Freezing rain** in the header. The app stops the current devices, loads the
-new scenario's files and starts again; the screens refresh within a couple of seconds. The scenario buttons are
-disabled while the switch is happening.
+Click **Light snow**, **Heavy snow** or **Freezing rain** in the header.
+1. The app first checks that all 13 of the new scenario's files exist and have the right headers.
+2. Only then does it stop the current devices and start the new ones. The screens refresh within a couple of seconds,
+   and **Active scenario** updates.
+
+If a file is missing or broken, the app **stays on the current scenario**. The selection snaps back, and the status bar
+says *"Could not switch scenario. …"* with the file that's wrong. The scenario buttons are disabled while a switch is
+happening.
 
 ---
 
@@ -89,7 +95,8 @@ disabled while the switch is happening.
   older score is shown separately under **Historical assessment**.
 - **Active alarms:** Critical first, then by acknowledgement and time.
 
-Risk levels: **Normal** below 40, **Elevated** 40–59, **High** 60–79, **Critical** 80 and above (from `data/config/risk.json`).
+Risk levels by default: **Normal** below 40, **Elevated** 40–59, **High** 60–79, **Critical** 80 and above. An
+Administrator can change these boundaries in [Settings](#9-administrator-settings).
 
 ---
 
@@ -115,7 +122,7 @@ The selected device stays selected while readings update.
 | --- | --- | --- |
 | **ONLINE / Ok** | Fresh, trusted reading | Nothing |
 | **STALE** | The last reading is 6 s or more old (3 missed polls). The last valid time is shown. | Usually clears by itself. If it stays, check the status bar. |
-| **FAULT** | The device couldn't be read, its data file is missing or broken, or it has no valid rows | See [Common messages](#9-common-messages-and-what-to-do). Other devices keep working. |
+| **FAULT** | The device couldn't be read, its data file is missing or broken, or it has no valid rows | See [Common messages](#10-common-messages-and-what-to-do). Other devices keep working. |
 | **OFFLINE** | The device isn't running, e.g. during a scenario switch | Wait a moment |
 
 Stale and faulty readings are never used for risk scores or plow positions on the map.
@@ -213,27 +220,63 @@ If nothing matches, the window says so.
 
 ---
 
-## 9. Common messages and what to do
+## 9. Administrator settings
+
+![Administrator settings](user-guide/09-settings.png)
+
+Click **Settings** (Administrators only). You can change:
+
+| Setting | Allowed values | Default |
+| --- | --- | --- |
+| Polling interval | Whole seconds, 1 to 60 | 2 |
+| Elevated risk threshold | 1 to 99 | 40 |
+| High risk threshold | Above Elevated | 60 |
+| Critical risk threshold | Above High, up to 100 | 80 |
+
+Click **Save settings**:
+- **Valid values** are saved and take effect straight away: polling uses the new interval from the next cycle (no
+  restart), and risk levels use the new thresholds. The status bar shows the new *"Polling every n s"*.
+- **Invalid values** are rejected with the reason, and nothing changes:
+
+![Settings rejecting a polling interval of 0](user-guide/10-settings-rejected.png)
+
+Every change is recorded in **History** (source *SystemSettings*, type *Audit*) with your name and the old and new
+values, e.g. *"Changed PollingIntervalSeconds: 2 -> 5"*.
+
+Settings are stored in `settings.json` in the app's data folder (see the build guide). Until a first save, the
+thresholds come from `data/config/risk.json`.
+
+> **Known issue (reported on PR #30):** saved settings are loaded only when an **Administrator** signs in. Operator,
+> Dispatcher and Field Crew sessions use the defaults (2 s and 40 / 60 / 80) whatever was saved.
+
+---
+
+## 10. Common messages and what to do
 
 | Message | What it means | What to do |
 | --- | --- | --- |
 | *Username or password is incorrect.* | Wrong details | Check caps and try again. Ask an Administrator to create a new account if needed. |
 | *Could not sign in. …* | Setup or database problem (e.g. password too short on first setup) | Read the reason. On first setup, use a password of 12 or more characters. |
+| *Could not run WATERSHIELD. …* right after an Administrator signs in | `settings.json` is damaged or has an invalid value (known issue, reported on PR #30) | Close the app, delete `settings.json` from the data folder, and start again. The defaults come back. |
 | Device shows **FAULT**, status bar lists it in red | That device's data couldn't be read | The others keep working. Switch scenario, or check the device's CSV is in `data\scenarios\…` next to the exe. |
-| *Map unavailable* | The map or risk data file is missing or broken | Make sure the `data` folder was copied with the app (see the build guide). |
+| *Could not switch scenario. …* | A file the new scenario needs is missing or broken; the message names it | The app stays on the current scenario. Restore the file (or the whole `data` folder) and try again. |
+| Map area empty and status bar stuck on *Starting devices…* with a red error | The app couldn't start at all, usually because `data\map\roads.geojson` or `data\config\risk.json` is missing | Make sure the whole `data` folder was copied with the app (see the build guide). |
 | *Polling problem: …* | One update cycle failed | Polling continues by itself. If it repeats, restart the app. |
 | Road shows **Unavailable** | Not enough fresh, trusted readings to score that road | Expected for roads without sensors. For Fairway Rd N, wait a few seconds or check for faulty devices. |
 | *Device is not online. Restore its connection before sending a command.* | The controller isn't running | Wait for it to come back (e.g. after a scenario switch) and retry. |
 | *Your current session cannot control this device.* | Your role can't send commands | Sign in as an Operator, Dispatcher or Administrator. |
 | *The alarm service is not ready.* | Alarm Centre opened before the first update | Wait a couple of seconds and try again. |
+| *Polling interval must be a whole number from 1 to 60 seconds.* | Invalid value in Settings | Enter a whole number from 1 to 60. |
+| *Administrator access is required to save settings.* | Your account isn't an Administrator | Ask an Administrator to make the change. |
 
 ---
 
-## 10. Field Crew view
+## 11. Field Crew view
 
 ![Field Crew signed in: no Controls tab and no History](user-guide/08-field-crew.png)
 
-A **Field Crew** account sees Dashboard, Devices, Map and Alarm Centre, but no **Controls** tab, **History** or **Manage users**.
+A **Field Crew** account sees Dashboard, Devices, Map and Alarm Centre, but no **Controls** tab, **History**, **Manage
+users** or **Settings**.
 
 ---
 
@@ -243,8 +286,6 @@ These are in the SRS but **not delivered** in the build this guide describes:
 
 - **Public road-conditions view** and the **dedicated Field Crew route view** (US-17, US-18): built on Keshav's
   `keshav/sprint3` branch but not merged yet. This guide will be updated once they're in `main`.
-- **Administrator settings** for the polling interval and risk thresholds (US-19): polling is fixed at 2 seconds.
-  Thresholds can be changed only by editing `data/config/risk.json` before starting the app.
 - **Approving or overriding recommendations with a reason** (US-12): suggestions are advisory only.
 - **Before/after response trend and the "No improvement" flag** (US-13).
 - **Recorded last-service times** on the map.
