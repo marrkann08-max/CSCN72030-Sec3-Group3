@@ -8,17 +8,12 @@ namespace Watershield.App;
 
 public partial class App : Application
 {
-    protected override async void OnStartup(
-        StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-        string path = Path.Combine(
-            Environment.GetFolderPath(
-                Environment.SpecialFolder.LocalApplicationData),
-            "WATERSHIELD",
-            "events.db");
+        string path = Path.Combine(AppStorage.RootDirectory, "events.db");
 
         EventLogger? logger = null;
         AuthService? auth = null;
