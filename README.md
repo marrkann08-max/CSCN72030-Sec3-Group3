@@ -8,6 +8,8 @@ scores each road's risk, raises and tracks alarms with suggested actions, and le
 commands to simulated equipment. Everything is stored in a local SQLite database. All data is simulated, and the app
 says so on screen ("Simulated data — prototype").
 
+Open `WATERSHIELD.sln` in Visual Studio with the .NET desktop development workload and .NET 8 SDK. Set `Watershield.App` as the startup project and run it to open the sign-in window.
+
 ## What's in the app
 
 - **Sign-in with roles:** Operator, Dispatcher, Field Crew and Administrator. The first run creates the Administrator.
@@ -69,6 +71,8 @@ Each teammate's sprint notes are in `docs/` (`<name>-sprint<N>.md`).
 | Hassnain | Road and surface temperature sensors, weather station | Polling, device factory, live map, build/user guides |
 | Adilbhai | Road friction and condition sensors, salt spreader | Alarms and recommendations |
 | Naitik | Warning sign, dispatch | SQLite logging, login and roles, history and export |
+
+Module documentation covers [SQLite logging and history](src/Watershield.Core/History/README.md) and the [warning sign and dispatch controllers](src/Watershield.Devices/Naitik/README.md).
 
 Work happens on `<name>/<sprint>` branches and reaches `main` through reviewed pull requests. GitHub Actions builds the
 solution and runs every test on each push and pull request.
