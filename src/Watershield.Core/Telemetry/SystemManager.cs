@@ -26,6 +26,7 @@ public sealed record SystemSnapshot(
 /// <item><description><see cref="StopAsync"/> stops the timer, waits for the polling loop to finish and shuts every device down (all go Offline). A poll still queued on the UI thread is dropped, so nothing is published after stop.</description></item>
 /// <item><description>Restart: calling <see cref="StartAsync"/> again after stop re-initializes the same devices.</description></item>
 /// <item><description><see cref="DisposeAsync"/> stops and releases the manager; it cannot be started again afterwards.</description></item>
+/// <item><description><see cref="UpdatePollingInterval"/> changes the interval while running, without restarting the devices; the stale limit follows it.</description></item>
 /// </list>
 /// <para>If a cycle throws (for example a listener fails), <see cref="PollingFailed"/> is raised and polling continues.</para>
 /// </remarks>
@@ -34,7 +35,10 @@ public sealed class SystemManager : IAsyncDisposable
     private readonly SemaphoreSlim lifecycle = new(1, 1);
     private readonly ISensor[] devices;
     private readonly string[] segments;
-    private readonly TimeSpan interval;
+    private TimeSpan interval;
+    private readonly object intervalGate = new();
+    private TaskCompletionSource intervalChanged = NewIntervalSignal();
+    private TimeSpan CurrentInterval { get { lock (intervalGate) return interval; } }
     private readonly RiskEngine risk;
     private readonly TimeProvider clock;
     private readonly SynchronizationContext? uiContext;
@@ -45,7 +49,7 @@ public sealed class SystemManager : IAsyncDisposable
     /// <param name="devices">The shared device set, normally from <c>DeviceFactory.Create</c>. IDs must be unique.</param>
     /// <param name="segments">Road segment IDs to score every cycle (duplicates are ignored).</param>
     /// <param name="risk">The risk engine used to score each segment.</param>
-    /// <param name="interval">Time between polling cycles (the app uses 2 seconds).</param>
+    /// <param name="interval">Wait between polling cycles (2 seconds by default; an Administrator can change it, see <see cref="UpdatePollingInterval"/>).</param>
     /// <param name="clock">Optional clock for tests. Defaults to the system clock.</param>
     /// <param name="uiContext">
     /// Optional UI synchronization context. When given (the app passes the WPF dispatcher's), each cycle runs
@@ -69,6 +73,22 @@ public sealed class SystemManager : IAsyncDisposable
 
     /// <summary>The telemetry manager polling this device set; use it to read snapshots between cycles.</summary>
     public TelemetryManager Telemetry { get; }
+
+    /// <summary>Applies a new polling cadence to the next scheduled cycle without restarting devices.</summary>
+    public void UpdatePollingInterval(TimeSpan replacement)
+    {
+        if (replacement <= TimeSpan.Zero || replacement.Ticks > TimeSpan.MaxValue.Ticks / 3)
+            throw new ArgumentOutOfRangeException(nameof(replacement));
+        TaskCompletionSource notify;
+        lock (intervalGate)
+        {
+            interval = replacement;
+            notify = intervalChanged;
+            intervalChanged = NewIntervalSignal();
+        }
+        notify.TrySetResult();
+        Telemetry.UpdatePollingInterval(replacement);
+    }
 
     /// <summary>Raised after every polling cycle with the device snapshots and segment risk assessments.</summary>
     public event Action<SystemSnapshot>? CycleCompleted;
@@ -138,8 +158,7 @@ public sealed class SystemManager : IAsyncDisposable
 
     private async Task RunAsync(CancellationToken token)
     {
-        using var timer = new PeriodicTimer(interval, clock);
-        do
+        while (true)
         {
             try
             {
@@ -150,9 +169,38 @@ public sealed class SystemManager : IAsyncDisposable
                 // one bad cycle shouldn't stop polling for good
                 PollingFailed?.Invoke(error);
             }
+            await WaitForNextCycleAsync(token);
         }
-        while (await timer.WaitForNextTickAsync(token));
     }
+
+    private async Task WaitForNextCycleAsync(CancellationToken token)
+    {
+        while (true)
+        {
+            TimeSpan nextInterval;
+            Task changed;
+            lock (intervalGate)
+            {
+                nextInterval = interval;
+                changed = intervalChanged.Task;
+            }
+
+            using var delayCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+            Task delay = Task.Delay(nextInterval, clock, delayCancellation.Token);
+            if (await Task.WhenAny(delay, changed) == delay)
+            {
+                await delay;
+                return;
+            }
+
+            delayCancellation.Cancel();
+            try { await delay; }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+        }
+    }
+
+    private static TaskCompletionSource NewIntervalSignal() =>
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private Task RunCycleAsync(CancellationToken token)
     {
@@ -198,7 +246,7 @@ public sealed class SystemManager : IAsyncDisposable
             .Select(item => new DeviceReading(item.LatestPacket! with { Quality = item.Quality }, item.Status))
             .ToArray();
 
-        var risks = segments.ToDictionary(id => id, id => risk.Evaluate(id, inputs, interval));
+        var risks = segments.ToDictionary(id => id, id => risk.Evaluate(id, inputs, CurrentInterval));
 
         // stop may have been asked for while this poll was running - don't publish after that
         if (token.IsCancellationRequested) return;

@@ -3,8 +3,10 @@ using Watershield.Devices.Muhammad;
 
 namespace Watershield.Devices.Adilbhai;
 
+/// <summary>Reads looped road-friction coefficients and publishes values from 0 through 1.</summary>
 public sealed class RoadFrictionSensor : CsvWeatherSensor
 {
+    /// <summary>Creates a road-friction sensor for a road segment and CSV source.</summary>
     public RoadFrictionSensor(
         string deviceId,
         string segmentId,
@@ -14,6 +16,7 @@ public sealed class RoadFrictionSensor : CsvWeatherSensor
     {
     }
 
+    /// <summary>Gets the operator-facing device name.</summary>
     public override string Name => "Road friction sensor";
 
     protected override string[] CsvColumns => ["friction_coefficient"];
@@ -34,8 +37,10 @@ public sealed class RoadFrictionSensor : CsvWeatherSensor
     }
 }
 
+/// <summary>Reads looped road-surface condition codes from a scenario CSV.</summary>
 public sealed class RoadConditionSensor : CsvWeatherSensor
 {
+    /// <summary>Creates a road-condition sensor for a road segment and CSV source.</summary>
     public RoadConditionSensor(
         string deviceId,
         string segmentId,
@@ -45,6 +50,7 @@ public sealed class RoadConditionSensor : CsvWeatherSensor
     {
     }
 
+    /// <summary>Gets the operator-facing device name.</summary>
     public override string Name => "Road condition sensor";
 
     protected override string[] CsvColumns => ["road_condition"];
