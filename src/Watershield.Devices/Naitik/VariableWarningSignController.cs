@@ -2,17 +2,13 @@ using Watershield.Core.Contracts;
 
 namespace Watershield.Devices.Naitik;
 
-/// <summary>Indicates whether a sign is active and carries the selected preset message.</summary>
 public sealed record SignState(bool Active, string Message);
 
-/// <summary>Plays back a scenario sign and accepts SetMessage and Deactivate commands.</summary>
-/// <remarks>Accepted commands override CSV state until reset, reinitialization or shutdown.</remarks>
 public sealed class VariableWarningSignController : CsvController<SignState>
 {
     private readonly string segmentId;
     private readonly HashSet<string> presetMessages;
 
-    /// <summary>Creates a sign scoped to a road segment and a case-sensitive collection of preset messages.</summary>
     public VariableWarningSignController(
         string deviceId,
         string segmentId,

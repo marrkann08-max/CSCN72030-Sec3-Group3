@@ -1,16 +1,12 @@
 using Watershield.Core.Contracts;
 namespace Watershield.Devices.Naitik;
 
-/// <summary>Holds the controller's vehicle status and destination segment.</summary>
 public sealed record DispatchState(string Status, string SegmentId);
 
-/// <summary>Simulates the dispatch and recall state of one controller from scenario data.</summary>
-/// <remarks>Does not assign a route, change GPS coordinates or link equipment to a vehicle marker.</remarks>
 public sealed class DispatchController : CsvController<DispatchState>
 {
     private readonly HashSet<string> knownSegments;
 
-    /// <summary>Creates a dispatch controller with case-sensitive destination IDs.</summary>
     public DispatchController(
         string vehicleId,
         string csvPath,

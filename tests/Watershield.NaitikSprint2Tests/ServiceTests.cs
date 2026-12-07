@@ -32,7 +32,6 @@ public sealed class ServiceTests
             if (Interlocked.Decrement(ref Failures) >= 0) throw new IOException("Temporary database outage");
             Events.Enqueue(item);
         }
-        public HistoryFilter CaptureHistorySnapshot(HistoryFilter filter) => filter;
         public IReadOnlyList<EventRecord> Query(HistoryFilter filter, int offset, int limit)
         {
             if (filter.FromUtc > filter.ToUtc || offset < 0 || limit is < 1 or > 1000) throw new ArgumentException("Invalid filter");

@@ -29,8 +29,8 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
 
     public async Task SearchAsync(HistoryFilter filter)
     {
-        var (snapshot, rows) = await service.BeginSearchAsync(filter, 101);
-        applied = snapshot;
+        var rows = await service.SearchAsync(filter, 0, 101);
+        applied = filter;
         offset = 0;
         Apply(rows);
     }

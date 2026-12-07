@@ -3,13 +3,11 @@ using Watershield.Core.Security;
 
 namespace Watershield.Core.History;
 
-/// <summary>Authorizes and runs history queries and CSV exports off the UI thread.</summary>
 public sealed class HistoryService
 {
     private readonly IEventRepository repository;
     private readonly AuthService auth;
 
-    /// <summary>Uses the supplied repository and the current authenticated session for history operations.</summary>
     public HistoryService(
         IEventRepository repository, AuthService auth)
     {
@@ -17,7 +15,6 @@ public sealed class HistoryService
         this.auth = auth;
     }
 
-    /// <summary>Reads a page of events. Pass the filter from <see cref="BeginSearchAsync"/> for stable paging.</summary>
     public Task<IReadOnlyList<EventRecord>> SearchAsync(
         HistoryFilter filter, int offset = 0, int limit = 100)
     {
@@ -30,21 +27,6 @@ public sealed class HistoryService
         });
     }
 
-    /// <summary>Returns the first page and the captured filter to use for subsequent pages and export.</summary>
-    public Task<(HistoryFilter Filter, IReadOnlyList<EventRecord> Rows)> BeginSearchAsync(
-        HistoryFilter filter, int limit)
-    {
-        auth.Require(Permission.History);
-        return Task.Run(() =>
-        {
-            auth.Require(Permission.History);
-            HistoryFilter snapshot = repository.CaptureHistorySnapshot(filter);
-            return (snapshot, repository.Query(snapshot, 0, limit));
-        });
-    }
-
-    /// <summary>Exports all filtered rows with a header and returns the number of records written.</summary>
-    /// <remarks>The destination is replaced after writing succeeds. A failed export keeps the previous file.</remarks>
     public Task<int> ExportAsync(
         string path, HistoryFilter filter)
     {
@@ -87,7 +69,6 @@ public sealed class HistoryService
         });
     }
 
-    /// <summary>Quotes a CSV field, escapes embedded quotes and prefixes spreadsheet formula text.</summary>
     public static string Cell(string value)
     {
         string trimmed = value.TrimStart();
