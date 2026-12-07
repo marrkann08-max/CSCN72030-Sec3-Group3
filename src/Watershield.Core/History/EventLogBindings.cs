@@ -5,7 +5,8 @@ using Watershield.Core.Telemetry;
 
 namespace Watershield.Core.History;
 
-// Shared by the WPF app and integration tests; attach before the first poll/command.
+/// <summary>Translates polling, alarm and command notifications into history records.</summary>
+/// <remarks>Attach before polling or sending commands. Dispose to detach subscribed callbacks.</remarks>
 public sealed class EventLogBindings(EventLogger logger) : IDisposable
 {
     private readonly List<Action> unsubscribe = new();

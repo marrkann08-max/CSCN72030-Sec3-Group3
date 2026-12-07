@@ -3,10 +3,13 @@ using Microsoft.Data.Sqlite;
 
 namespace Watershield.Core.History;
 
+/// <summary>Stores append-only events and local user records in SQLite.</summary>
+/// <remarks>Each operation uses its own connection. Run <see cref="Initialize"/> before use.</remarks>
 public sealed class SqliteEventRepository : IEventRepository
 {
     private readonly string connectionString;
 
+    /// <summary>Creates a repository for a disk database and ensures its parent directory exists.</summary>
     public SqliteEventRepository(string databasePath)
     {
         if (databasePath == ":memory:")
@@ -26,6 +29,7 @@ public sealed class SqliteEventRepository : IEventRepository
         }.ToString();
     }
 
+    /// <summary>Uses a caller-supplied connection string, for example with an anchored shared-memory test database.</summary>
     public SqliteEventRepository(
         string connectionString, bool useConnectionString)
     {
@@ -52,6 +56,7 @@ public sealed class SqliteEventRepository : IEventRepository
         }
     }
 
+    /// <summary>Creates the schema if needed and requests WAL mode for concurrent reads and writes.</summary>
     public void Initialize()
     {
         using var connection = Open();
@@ -102,6 +107,7 @@ public sealed class SqliteEventRepository : IEventRepository
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Inserts one event with a normalized UTC timestamp. Repeated IDs are ignored.</summary>
     public void Append(EventRecord item)
     {
         using var connection = Open();
@@ -131,6 +137,7 @@ public sealed class SqliteEventRepository : IEventRepository
         command.ExecuteNonQuery();
     }
 
+    /// <inheritdoc />
     public HistoryFilter CaptureHistorySnapshot(HistoryFilter filter)
     {
         using var connection = Open();
@@ -139,6 +146,7 @@ public sealed class SqliteEventRepository : IEventRepository
         return filter with { InsertionWatermark = (long)command.ExecuteScalar()! };
     }
 
+    /// <summary>Reads up to 1,000 rows ordered by UTC timestamp and ID from the requested offset.</summary>
     public IReadOnlyList<EventRecord> Query(
         HistoryFilter filter, int offset, int limit)
     {
@@ -198,6 +206,7 @@ public sealed class SqliteEventRepository : IEventRepository
         return rows;
     }
 
+    /// <summary>Visits every matching row in the same order as <see cref="Query"/> without buffering the full result.</summary>
     public void Visit(
         HistoryFilter filter, Action<EventRecord> read)
     {
@@ -250,6 +259,7 @@ public sealed class SqliteEventRepository : IEventRepository
         }
     }
 
+    /// <summary>Finds an account by the case-insensitive username stored in SQLite.</summary>
     public StoredUser? FindUser(string username)
     {
         using var connection = Open();
@@ -272,6 +282,7 @@ public sealed class SqliteEventRepository : IEventRepository
             : null;
     }
 
+    /// <summary>Checks whether at least one account has been created.</summary>
     public bool HasUsers()
     {
         using var connection = Open();
@@ -283,6 +294,7 @@ public sealed class SqliteEventRepository : IEventRepository
         return (long)command.ExecuteScalar()! != 0;
     }
 
+    /// <summary>Atomically creates the initial administrator only if the Users table is empty.</summary>
     public bool TryBootstrap(StoredUser administrator)
     {
         using var connection = Open();
@@ -304,6 +316,7 @@ public sealed class SqliteEventRepository : IEventRepository
         return command.ExecuteNonQuery() == 1;
     }
 
+    /// <summary>Inserts a user record containing the precomputed password hash. Duplicate usernames fail.</summary>
     public void AddUser(StoredUser user)
     {
         using var connection = Open();

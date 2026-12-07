@@ -2,6 +2,8 @@ using Watershield.Core.Contracts;
 
 namespace Watershield.Devices.Naitik;
 
+/// <summary>Runs a simulated actuator from looping CSV telemetry with an in-memory command override.</summary>
+/// <typeparam name="TState">The validated state published by the actuator.</typeparam>
 public abstract class CsvController<TState> : IActuator where TState : class
 {
     private readonly string csvPath;
@@ -38,6 +40,7 @@ public abstract class CsvController<TState> : IActuator where TState : class
 
     protected virtual bool ReturnCompleted(TState commanded, TState baseline) => false;
 
+    /// <summary>Loads the scenario CSV and resets previous readings and accepted commands.</summary>
     public void Initialize()
     {
         source = null;
@@ -57,6 +60,7 @@ public abstract class CsvController<TState> : IActuator where TState : class
         }
     }
 
+    /// <summary>Reads the next valid scenario row and publishes the effective controller state.</summary>
     public TelemetryPacket ReadTelemetry()
     {
         if (source is null)
@@ -95,6 +99,8 @@ public abstract class CsvController<TState> : IActuator where TState : class
             new Dictionary<string, TelemetryValue>(), TelemetryQuality.Fault);
     }
 
+    /// <summary>Validates a command envelope and applies it to the last effective state once polled.</summary>
+    /// <remarks>Application services handle permission checks and user confirmation before calling this method.</remarks>
     public CommandResult Execute(ControlCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -129,6 +135,7 @@ public abstract class CsvController<TState> : IActuator where TState : class
             command.CommandId, CommandOutcome.Success, Describe(next), message);
     }
 
+    /// <summary>Rewinds the loaded CSV and discards the command override.</summary>
     public void ResetScenario()
     {
         if (source is null)
@@ -142,6 +149,7 @@ public abstract class CsvController<TState> : IActuator where TState : class
         Status = DeviceStatus.Online;
     }
 
+    /// <summary>Discards playback and command state and marks the actuator offline.</summary>
     public void Shutdown()
     {
         source = null;
