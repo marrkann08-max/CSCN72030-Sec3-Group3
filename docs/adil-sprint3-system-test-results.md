@@ -4,12 +4,13 @@
 
 | Date | Build identifier | Tester | Result |
 | --- | --- | --- | --- |
-| 2026-12-06 | Branch `adilbhai/sprint3`, base `464adff` | Codex | Release build, automated test suite, and built-app scenario walkthrough were not run: this host has no `dotnet`, MSBuild, or Visual Studio executable available. No acceptance check is marked passed. |
+| 2026-12-06 | Branch `adilbhai/sprint3`, commit `3b2d993`, base `464adff` | GitHub Actions (`windows-latest`, .NET SDK 8.0.428) | Release solution build passed. Full solution test run passed: 293 passed, 0 failed, 0 skipped across six test assemblies. The workflow reported 3 existing MSTest analyzer warnings in the shared Keshav and SaltSpreader tests. [Workflow run](https://github.com/marrkann08-max/CSCN72030-Sec3-Group3/actions/runs/47726938742). |
+| 2026-12-06 | Local checkout | Codex | Local build and GUI walkthrough were not run because this host has no `dotnet`, MSBuild, or Visual Studio executable available. |
 
 ## Checks still requiring execution
 
-- [ ] Release solution build and all solution tests on Windows/.NET 8.
-- [ ] Automated Adil device and Sprint 3 acceptance tests.
+- [x] Release solution build and all solution tests on Windows/.NET 8 through the linked Actions run.
+- [x] Automated Adil device and Sprint 3 acceptance tests included in the 293 passing solution tests.
 - [ ] Run light-snow, heavy-snow, and freezing-rain in the built WPF app and record observed device count, readings, risk, alarms, and controller feedback.
 - [ ] Switch between scenarios repeatedly and inject missing and invalid required files while checking active selector/system preservation.
 - [ ] Verify polling changes, threshold changes, persistence after restart, and Audit history records through the UI.
