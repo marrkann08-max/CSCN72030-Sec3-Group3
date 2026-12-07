@@ -1,9 +1,12 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Watershield.App.Security;
 using Watershield.Core.Controls;
 using Watershield.Core.History;
 using Watershield.Core.Security;
+using Watershield.Core.Risk;
+using Watershield.Core.Settings;
 
 namespace Watershield.App;
 
@@ -42,8 +45,30 @@ public partial class MainWindow
             AddButton("History", () => new HistoryWindow(new HistoryService(repository, auth)) { Owner = this }.Show());
         if (auth.Can(authenticatedUser, Permission.ManageUsers))
             AddButton("Manage users", () => new AccountWindow(auth) { Owner = this }.ShowDialog());
+        if (auth.Can(authenticatedUser, Permission.ManageSettings))
+        {
+            string settingsPath = Path.Combine(AppStorage.RootDirectory, "settings.json");
+            settingsService = new SystemSettingsService(settingsPath,
+                actor => auth.Can(actor, Permission.ManageSettings),
+                (actor, name, oldValue, newValue) => logger.Log("SystemSettings", "Audit", "Info", actor,
+                    $"Changed {name}: {oldValue} -> {newValue}", new { oldValue, newValue }));
+            SystemSettings saved = settingsService.Load(RiskOptions.Load(Path.Combine(dataFolder, "config", "risk.json")));
+            pollingInterval = TimeSpan.FromSeconds(saved.PollingIntervalSeconds);
+            riskOptions = saved.Risk;
+            PollingText.Text = $"Polling every {pollingInterval.TotalSeconds:0} s";
+            AddButton("Settings", () => new SettingsWindow(settingsService, authenticatedUser, ApplySettings) { Owner = this }.ShowDialog());
+        }
         AddButton("Sign out", () => { auth.Logout(); Close(); });
     }
 
     private void ConnectCommandLogging(OperatorControls controls) => logBindings?.Attach(controls);
+
+    private void ApplySettings(SystemSettings settings)
+    {
+        pollingInterval = TimeSpan.FromSeconds(settings.PollingIntervalSeconds);
+        riskOptions = settings.Risk;
+        system?.UpdatePollingInterval(pollingInterval);
+        riskEngine?.UpdateOptions(riskOptions);
+        PollingText.Text = $"Polling every {pollingInterval.TotalSeconds:0} s";
+    }
 }

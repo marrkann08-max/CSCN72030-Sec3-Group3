@@ -31,6 +31,14 @@ public sealed class RiskEngine
         lock (gate) options = replacement;
     }
 
+    /// <summary>Atomically replaces validated risk options for subsequent evaluations.</summary>
+    public void UpdateOptions(RiskOptions replacement)
+    {
+        ArgumentNullException.ThrowIfNull(replacement);
+        replacement.Validate();
+        lock (gate) options = replacement;
+    }
+
     public RiskAssessment Evaluate(string segmentId, IEnumerable<DeviceReading> readings, TimeSpan pollingInterval)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(segmentId);

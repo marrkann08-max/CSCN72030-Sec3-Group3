@@ -21,7 +21,8 @@ public enum Permission
     Acknowledge,
     History,
     ManageUsers,
-    ApproveRecommendation
+    ApproveRecommendation,
+    ManageSettings
 }
 
 public sealed record UserSession(
@@ -38,7 +39,7 @@ public sealed record UserSession(
                     or UserRole.Dispatcher
                     or UserRole.Administrator,
 
-            Permission.History or Permission.ManageUsers =>
+            Permission.History or Permission.ManageUsers or Permission.ManageSettings =>
                 Role == UserRole.Administrator,
 
             Permission.ApproveRecommendation =>
