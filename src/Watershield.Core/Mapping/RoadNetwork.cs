@@ -3,14 +3,39 @@ using System.Text.Json;
 
 namespace Watershield.Core.Mapping;
 
+/// <summary>A WGS84 position in decimal degrees (GeoJSON order: longitude first).</summary>
 public sealed record GeoPoint(double Longitude, double Latitude);
 
+/// <summary>One road segment on the map.</summary>
+/// <param name="Id">Segment ID; matches the <c>SegmentId</c> on telemetry packets and the key in risk assessments.</param>
+/// <param name="Name">Street name shown to the user.</param>
+/// <param name="Lines">One or more polylines (a GeoJSON MultiLineString gives several), each with at least two points.</param>
+/// <param name="LastServiceUtc">When the road was last serviced, if the data file says so; otherwise <c>null</c>.</param>
 public sealed record RoadSegment(string Id, string Name, GeoPoint[][] Lines, DateTimeOffset? LastServiceUtc);
 
-// loads road shapes from GeoJSON. Works with the City of Kitchener export
-// (ROADSEGMENTID / STREET) and our own simpler one (segmentId / name / lastServiceUtc)
+/// <summary>
+/// Loads road shapes from GeoJSON and measures distances for the "nearest plows" list.
+/// </summary>
+/// <remarks>
+/// <para>Two property formats are accepted per feature:</para>
+/// <list type="bullet">
+/// <item><description>City of Kitchener open data export: <c>ROADSEGMENTID</c> (number) and <c>STREET</c>.</description></item>
+/// <item><description>The team's own format: <c>segmentId</c>, <c>name</c> and optional <c>lastServiceUtc</c> (ISO 8601).</description></item>
+/// </list>
+/// <para>Geometry must be <c>LineString</c> or <c>MultiLineString</c> in WGS84 (EPSG:4326) longitude/latitude.
+/// The shipped <c>data/map/roads.geojson</c> holds 20 segments from the City of Kitchener Roads service.</para>
+/// </remarks>
 public static class RoadNetwork
 {
+    /// <summary>Reads and validates a GeoJSON road file.</summary>
+    /// <param name="path">Path to the <c>.geojson</c> file.</param>
+    /// <returns>The road segments, in file order.</returns>
+    /// <exception cref="InvalidDataException">
+    /// The file isn't valid JSON, has no <c>features</c> or no roads, a road has no ID or geometry, a geometry isn't a line,
+    /// a line has fewer than two points, a point is missing its longitude or latitude, a coordinate is out of range,
+    /// or two roads share an ID.
+    /// </exception>
+    /// <exception cref="IOException">The file can't be read (for example it doesn't exist).</exception>
     public static RoadSegment[] Load(string path)
     {
         try
@@ -31,7 +56,7 @@ public static class RoadNetwork
         }
     }
 
-    // great-circle (haversine) distance, good enough for "which plow is closest"
+    /// <summary>Great-circle (haversine) distance between two points, in kilometres.</summary>
     public static double DistanceKm(GeoPoint first, GeoPoint second)
     {
         const double toRadians = Math.PI / 180;
@@ -42,8 +67,10 @@ public static class RoadNetwork
         return 6371 * 2 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
     }
 
-    // shortest distance from a point to anywhere along the road (not just its corner points).
-    // Each piece of road is short, so a flat x/y projection is plenty accurate for finding the spot
+    /// <summary>
+    /// Shortest distance in kilometres from a point to anywhere along the road, not just its corner points.
+    /// Each straight piece is short, so a flat projection finds the closest spot and haversine measures to it.
+    /// </summary>
     public static double DistanceToRoadKm(RoadSegment road, GeoPoint point)
     {
         double best = double.PositiveInfinity;

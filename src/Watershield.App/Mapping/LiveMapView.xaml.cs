@@ -11,8 +11,15 @@ using Watershield.Core.Telemetry;
 
 namespace Watershield.App.Mapping;
 
-// reusable live map: searchable road list, zoomable/draggable map coloured by risk,
-// and a details card for the selected road. Prisha's shell can host it as-is.
+/// <summary>
+/// Reusable live map control (hosted in MainWindow's Map tab): a searchable road list, a zoomable and draggable
+/// map with roads coloured by risk (unavailable roads dashed grey), sensor and plow markers, and a details card for
+/// the selected road. All data comes from a <see cref="MapViewModel"/>.
+/// </summary>
+/// <remarks>
+/// Call <see cref="Update"/> with each polling snapshot; it can be called from any thread. Keyboard: Ctrl+F search,
+/// Esc clear search, + / − / 0 zoom, arrow keys in the road list.
+/// </remarks>
 public partial class LiveMapView : UserControl
 {
     private const double MinZoom = 1, MaxZoom = 14, Edge = 36;
@@ -64,7 +71,7 @@ public partial class LiveMapView : UserControl
         RenderDetails();
     }
 
-    // safe to call from any thread, the drawing always happens on the UI thread
+    /// <summary>Applies a polling snapshot and redraws. Safe to call from any thread; drawing always happens on the UI thread.</summary>
     public void Update(SystemSnapshot snapshot)
     {
         if (Dispatcher.HasShutdownStarted) return;
@@ -80,6 +87,7 @@ public partial class LiveMapView : UserControl
         Draw();
     }
 
+    /// <summary>Shows a message over the map (e.g. while waiting for the first readings).</summary>
     public void ShowMessage(string message)
     {
         MapOverlayText.Text = message;

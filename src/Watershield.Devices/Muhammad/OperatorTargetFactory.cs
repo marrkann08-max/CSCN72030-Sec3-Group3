@@ -7,8 +7,18 @@ using Watershield.Devices.Prisha;
 
 namespace Watershield.Devices.Muhammad;
 
+/// <summary>
+/// Picks the five controllers out of a <see cref="DeviceFactory"/> device set and describes the actions the
+/// Controls panel offers for each (added by Keshav during Sprint 2 integration).
+/// </summary>
+/// <remarks>
+/// It reuses the same instances that <c>SystemManager</c> polls, so a confirmed command shows up in the
+/// telemetry on the next cycle instead of changing a separate copy of the device.
+/// </remarks>
 public static class OperatorTargetFactory
 {
+    /// <summary>Builds the control targets (blade, salt, route, sign, dispatch) from an existing device set.</summary>
+    /// <param name="devices">A device set that contains exactly one of each controller, e.g. from <see cref="DeviceFactory.Create"/>.</param>
     public static ControlTarget[] Create(IReadOnlyList<ISensor> devices)
     {
         string[] messages = DeviceFactory.SignMessages;
