@@ -17,10 +17,10 @@ public sealed class EventLogBindings(EventLogger logger) : IDisposable
             foreach (var device in snapshot.Devices)
                 logger.Log(device.DeviceId, "Telemetry",
                     device.Status == DeviceStatus.Online && device.Quality == TelemetryQuality.Ok ? "Info" : "Warning",
-                    "System", "Sampled telemetry", device);
+                    "System", "Sampled telemetry", device, snapshot.TimestampUtc);
             foreach (var risk in snapshot.Risks.Values)
                 logger.Log(risk.SegmentId, "Risk", risk.Score is >= 80 ? "Critical" : risk.Score is >= 60 ? "High" : risk.Score is >= 40 or null ? "Warning" : "Info",
-                    "System", risk.Message, risk);
+                    "System", risk.Message, risk, risk.TimestampUtc);
         }
         manager.CycleCompleted += OnCycle;
         unsubscribe.Add(() => manager.CycleCompleted -= OnCycle);
@@ -34,7 +34,7 @@ public sealed class EventLogBindings(EventLogger logger) : IDisposable
     }
 
     public void LogAlarm(AlarmChange change) => logger.Log(change.Alarm.Source, "Alarm",
-        change.Alarm.Severity.ToString(), change.User, change.Transition, change);
+        change.Alarm.Severity.ToString(), change.User, change.Transition, change, change.TimestampUtc);
 
     public void Attach(OperatorControls controls)
     {

@@ -77,7 +77,7 @@ public sealed class WpfSessionIntegrationTests
                             var before = sessions[0].Count;
                             var warning = (TextBlock)window.FindName("LoggingStatus");
                             await Until(() => warning.Text.Contains("Database unavailable", StringComparison.Ordinal));
-                            Assert.IsTrue(sessions[0].Count > before, "WPF polling stopped while the database was locked.");
+                            await Until(() => sessions[0].Count > before);
                             Assert.AreEqual("DOWN", BladeFeedback(sessions[0][^1]));
                         }
                     }
@@ -112,8 +112,8 @@ public sealed class WpfSessionIntegrationTests
                     await Until(() => sessions.Count == 3 && sessions[2].Count >= 2);
                     CheckCurrentScenario(window, sessions[2][^1], "Freezing rain");
                     Assert.AreEqual(DeviceStatus.Offline, heavyBlade.Device.Status);
-                    Assert.AreEqual(lightCycles, sessions[0].Count);
-                    Assert.AreEqual(heavyCycles, sessions[1].Count);
+                    Assert.HasCount(lightCycles, sessions[0]);
+                    Assert.HasCount(heavyCycles, sessions[1]);
                     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                     await logger.FlushAsync(timeout.Token);
                     var all = new HistoryFilter(DateTimeOffset.MinValue, DateTimeOffset.MaxValue);
@@ -122,6 +122,12 @@ public sealed class WpfSessionIntegrationTests
                     var records = persisted.Query(all, 0, 1000);
                     foreach (string category in new[] { "Telemetry", "Risk", "Command", "Alarm", "Audit" })
                         Assert.IsTrue(records.Any(e => e.Type == category), $"Missing {category} records");
+                    Assert.IsTrue(records.Any(e => e.Type == "Telemetry" && e.Source == "blade"
+                        && e.TimestampUtc == sessions[0][0].TimestampUtc));
+                    var sampledRisk = sessions[1][0].Risks.Values.First();
+                    Assert.IsTrue(records.Any(e => e.Type == "Risk" && e.Source == sampledRisk.SegmentId
+                        && e.TimestampUtc == sampledRisk.TimestampUtc));
+                    Assert.IsTrue(records.Any(e => e.Type == "Command" && e.Source == "blade" && e.User == "admin"));
                     Assert.IsTrue(records.Any(e => e.Type == "Alarm" && e.Message == "Acknowledged" && e.User == "admin"));
                     Assert.HasCount(1, ((StackPanel)window.FindName("SessionActions")).Children.OfType<Button>().Where(b => b.Name == "AlarmCentreButton"));
                     auth.Logout();
@@ -134,7 +140,7 @@ public sealed class WpfSessionIntegrationTests
                     window.Closed += (_, _) => closed.TrySetResult();
                     window.Close();
                     await closed.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                    Assert.AreEqual(freezeCycles, sessions[2].Count);
+                    Assert.HasCount(freezeCycles, sessions[2]);
                     Assert.AreEqual(DeviceStatus.Offline, newBlade.Device.Status);
                     await logger.DisposeAsync();
                     logger = null;

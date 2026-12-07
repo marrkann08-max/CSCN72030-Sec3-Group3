@@ -131,6 +131,14 @@ public sealed class SqliteEventRepository : IEventRepository
         command.ExecuteNonQuery();
     }
 
+    public HistoryFilter CaptureHistorySnapshot(HistoryFilter filter)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COALESCE(MAX(rowid), 0) FROM Events;";
+        return filter with { InsertionWatermark = (long)command.ExecuteScalar()! };
+    }
+
     public IReadOnlyList<EventRecord> Query(
         HistoryFilter filter, int offset, int limit)
     {
@@ -149,6 +157,7 @@ public sealed class SqliteEventRepository : IEventRepository
               AND ($source IS NULL OR Source=$source)
               AND ($severity IS NULL OR Severity=$severity)
               AND ($type IS NULL OR Type=$type)
+              AND rowid <= $watermark
             ORDER BY TimestampUtc,Id
             LIMIT $limit OFFSET $offset;
             """;
@@ -166,6 +175,7 @@ public sealed class SqliteEventRepository : IEventRepository
             "$type", (object?)filter.Type ?? DBNull.Value);
         command.Parameters.AddWithValue("$limit", limit);
         command.Parameters.AddWithValue("$offset", offset);
+        command.Parameters.AddWithValue("$watermark", filter.InsertionWatermark ?? long.MaxValue);
 
         using var reader = command.ExecuteReader();
         var rows = new List<EventRecord>();
@@ -205,6 +215,7 @@ public sealed class SqliteEventRepository : IEventRepository
               AND ($source IS NULL OR Source=$source)
               AND ($severity IS NULL OR Severity=$severity)
               AND ($type IS NULL OR Type=$type)
+              AND rowid <= $watermark
             ORDER BY TimestampUtc,Id;
             """;
 
@@ -219,6 +230,7 @@ public sealed class SqliteEventRepository : IEventRepository
             (object?)filter.Severity ?? DBNull.Value);
         command.Parameters.AddWithValue(
             "$type", (object?)filter.Type ?? DBNull.Value);
+        command.Parameters.AddWithValue("$watermark", filter.InsertionWatermark ?? long.MaxValue);
 
         using var reader = command.ExecuteReader();
 

@@ -29,11 +29,12 @@ public sealed class EventLogger : IAsyncDisposable
 
     public bool Log(
         string source, string type, string severity,
-        string user, string message, object? payload = null)
+        string user, string message, object? payload = null,
+        DateTimeOffset? occurredAt = null)
     {
         var item = new EventRecord(
             Guid.NewGuid().ToString("N"),
-            DateTimeOffset.UtcNow,
+            occurredAt?.ToUniversalTime() ?? DateTimeOffset.UtcNow,
             source, type, severity, user, message,
             JsonSerializer.Serialize(payload));
 

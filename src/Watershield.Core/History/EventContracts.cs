@@ -8,7 +8,10 @@ public sealed record EventRecord(
 public sealed record HistoryFilter(
     DateTimeOffset FromUtc, DateTimeOffset ToUtc,
     string? Source = null, string? Severity = null,
-    string? Type = null);
+    string? Type = null)
+{
+    internal long? InsertionWatermark { get; init; }
+}
 
 public sealed record StoredUser(
     string Username, string PasswordHash, string Role);
@@ -17,6 +20,7 @@ public interface IEventRepository
 {
     void Initialize();
     void Append(EventRecord item);
+    HistoryFilter CaptureHistorySnapshot(HistoryFilter filter);
     IReadOnlyList<EventRecord> Query(
         HistoryFilter filter, int offset, int limit);
     void Visit(HistoryFilter filter, Action<EventRecord> read);

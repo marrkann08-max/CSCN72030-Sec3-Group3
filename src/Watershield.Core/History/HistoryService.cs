@@ -27,6 +27,18 @@ public sealed class HistoryService
         });
     }
 
+    public Task<(HistoryFilter Filter, IReadOnlyList<EventRecord> Rows)> BeginSearchAsync(
+        HistoryFilter filter, int limit)
+    {
+        auth.Require(Permission.History);
+        return Task.Run(() =>
+        {
+            auth.Require(Permission.History);
+            HistoryFilter snapshot = repository.CaptureHistorySnapshot(filter);
+            return (snapshot, repository.Query(snapshot, 0, limit));
+        });
+    }
+
     public Task<int> ExportAsync(
         string path, HistoryFilter filter)
     {
