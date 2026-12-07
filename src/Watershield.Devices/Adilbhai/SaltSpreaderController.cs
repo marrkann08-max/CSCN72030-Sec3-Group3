@@ -3,6 +3,7 @@ using Watershield.Core.Contracts;
 
 namespace Watershield.Devices.Adilbhai;
 
+/// <summary>Simulates a salt spreader, looping baseline rates while preserving accepted operator commands.</summary>
 public sealed class SaltSpreaderController : IActuator
 {
     private readonly string csvPath;
@@ -10,6 +11,7 @@ public sealed class SaltSpreaderController : IActuator
     private LoopedCsvDataSource? source;
     private int? commandedRate;
 
+    /// <summary>Creates a controller backed by a scenario CSV; commands accept rates from 0 to 100 in steps of 5.</summary>
     public SaltSpreaderController(
         string deviceId,
         string segmentId,
@@ -26,14 +28,20 @@ public sealed class SaltSpreaderController : IActuator
         this.clock = clock ?? TimeProvider.System;
     }
 
+    /// <summary>Gets the unique controller ID.</summary>
     public string DeviceId { get; }
+    /// <summary>Gets the associated road segment.</summary>
     public string SegmentId { get; }
+    /// <summary>Gets the operator-facing device name.</summary>
     public string Name => "Salt spreader controller";
+    /// <summary>Gets the controller lifecycle status.</summary>
     public DeviceStatus Status { get; private set; } = DeviceStatus.Offline;
+    /// <summary>Gets the active simulated spread rate in percent.</summary>
     public int RatePercent { get; private set; }
 
     public event Action<DeviceEvent>? EventRaised;
 
+    /// <summary>Opens the CSV source and transitions online, or reports a fault without throwing for file errors.</summary>
     public void Initialize()
     {
         source = null;
@@ -53,6 +61,7 @@ public sealed class SaltSpreaderController : IActuator
         }
     }
 
+    /// <summary>Reads the next valid baseline row, looping at end of file and applying any accepted command.</summary>
     public TelemetryPacket ReadTelemetry()
     {
         if (source is null)
@@ -87,6 +96,7 @@ public sealed class SaltSpreaderController : IActuator
             TelemetryQuality.Fault);
     }
 
+    /// <summary>Applies a valid SetSaltRate command; rejected input preserves the last accepted rate.</summary>
     public CommandResult Execute(ControlCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -114,6 +124,7 @@ public sealed class SaltSpreaderController : IActuator
             "Simulated salt rate updated.");
     }
 
+    /// <summary>Restarts CSV playback and clears the operator override for a new scenario.</summary>
     public void ResetScenario()
     {
         if (source is null)
@@ -127,6 +138,7 @@ public sealed class SaltSpreaderController : IActuator
         Status = DeviceStatus.Online;
     }
 
+    /// <summary>Closes playback and returns the controller to its offline state.</summary>
     public void Shutdown()
     {
         source = null;
