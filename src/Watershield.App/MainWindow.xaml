@@ -146,7 +146,7 @@
                                 <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="110" />
                                 <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="*" />
                                 <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="2*" />
-                                <DataGridTextColumn Header="Raised" Binding="{Binding RaisedUtc, StringFormat=HH:mm:ss}" Width="100" />
+                                <DataGridTextColumn Header="Raised" Binding="{Binding RaisedUtc.LocalDateTime, StringFormat=HH:mm:ss}" Width="100" />
                                 <DataGridCheckBoxColumn Header="Acknowledged" Binding="{Binding IsAcknowledged}" Width="120" />
                             </DataGrid.Columns>
                         </DataGrid>
