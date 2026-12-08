@@ -23,6 +23,11 @@ public interface IEventRepository
 {
     void Initialize();
     void Append(EventRecord item);
+    /// <summary>Saves several events. A retried batch must not duplicate events already saved.</summary>
+    void AppendBatch(IReadOnlyList<EventRecord> items)
+    {
+        foreach (EventRecord item in items) Append(item);
+    }
     /// <summary>Limits a search to the events committed when the snapshot is captured.</summary>
     HistoryFilter CaptureHistorySnapshot(HistoryFilter filter);
     IReadOnlyList<EventRecord> Query(

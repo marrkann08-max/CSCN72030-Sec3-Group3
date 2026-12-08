@@ -8,6 +8,7 @@ namespace Watershield.Core.History;
 /// <remarks>The bounded queue is in memory. Retriable database or I/O failures delay writes and report status.</remarks>
 public sealed class EventLogger : IAsyncDisposable
 {
+    private const int MaxBatch = 500;
     private readonly IEventRepository repository;
 
     private readonly Channel<EventRecord> queue =
@@ -104,13 +105,19 @@ public sealed class EventLogger : IAsyncDisposable
         {
             await Retry(repository.Initialize);
 
+            var batch = new List<EventRecord>(MaxBatch);
             await foreach (
                 EventRecord item in
                 queue.Reader.ReadAllAsync(stop.Token))
             {
-                await Retry(() => repository.Append(item));
-                Interlocked.Decrement(ref pending);
-                Interlocked.Increment(ref written);
+                // Save whatever is already queued in one transaction instead of one commit per event.
+                batch.Clear();
+                batch.Add(item);
+                while (batch.Count < MaxBatch && queue.Reader.TryRead(out EventRecord? next))
+                    batch.Add(next);
+                await Retry(() => repository.AppendBatch(batch));
+                Interlocked.Add(ref pending, -batch.Count);
+                Interlocked.Add(ref written, batch.Count);
             }
         }
         catch (OperationCanceledException)

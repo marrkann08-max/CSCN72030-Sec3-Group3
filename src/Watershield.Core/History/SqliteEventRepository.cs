@@ -151,6 +151,39 @@ public sealed class SqliteEventRepository : IEventRepository
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Inserts events in one transaction on one connection. Repeated IDs are ignored, so a retried batch is safe.</summary>
+    public void AppendBatch(IReadOnlyList<EventRecord> items)
+    {
+        if (items.Count == 0) return;
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO Events VALUES(
+                $id,$time,$source,$type,
+                $severity,$user,$message,$payload
+            )
+            ON CONFLICT(Id) DO NOTHING;
+            """;
+        var id = command.Parameters.Add("$id", SqliteType.Text);
+        var time = command.Parameters.Add("$time", SqliteType.Text);
+        var source = command.Parameters.Add("$source", SqliteType.Text);
+        var type = command.Parameters.Add("$type", SqliteType.Text);
+        var severity = command.Parameters.Add("$severity", SqliteType.Text);
+        var user = command.Parameters.Add("$user", SqliteType.Text);
+        var message = command.Parameters.Add("$message", SqliteType.Text);
+        var payload = command.Parameters.Add("$payload", SqliteType.Text);
+        foreach (EventRecord item in items)
+        {
+            id.Value = item.Id; time.Value = Utc(item.TimestampUtc); source.Value = item.Source;
+            type.Value = item.Type; severity.Value = item.Severity; user.Value = item.User;
+            message.Value = item.Message; payload.Value = item.Payload;
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
     /// <inheritdoc />
     public HistoryFilter CaptureHistorySnapshot(HistoryFilter filter)
     {
