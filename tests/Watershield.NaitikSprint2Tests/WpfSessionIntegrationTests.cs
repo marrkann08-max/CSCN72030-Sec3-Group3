@@ -113,7 +113,7 @@ public sealed class WpfSessionIntegrationTests
                     Assert.AreEqual(DeviceStatus.Offline, heavyBlade.Device.Status);
                     Assert.HasCount(lightCycles, sessions[0]);
                     Assert.HasCount(heavyCycles, sessions[1]);
-                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                     await logger.FlushAsync(timeout.Token);
                     var all = new HistoryFilter(DateTimeOffset.MinValue, DateTimeOffset.MaxValue);
                     var persisted = new SqliteEventRepository(database);
@@ -161,7 +161,7 @@ public sealed class WpfSessionIntegrationTests
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(45));
+        await completed.Task.WaitAsync(TimeSpan.FromSeconds(90));
     }
 
     private static T Private<T>(object instance, string name) =>

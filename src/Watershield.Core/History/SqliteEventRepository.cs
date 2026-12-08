@@ -106,7 +106,8 @@ public sealed class SqliteEventRepository : IEventRepository
             """;
 
         command.ExecuteNonQuery();
-        using var migration = connection.BeginTransaction();
+        // Deferred: inspecting the schema must not take the write lock while the logger is appending.
+        using var migration = connection.BeginTransaction(deferred: true);
         using var inspect = connection.CreateCommand(); inspect.Transaction = migration;
         inspect.CommandText = "PRAGMA table_info(Users);";
         bool hasEnabled = false;
