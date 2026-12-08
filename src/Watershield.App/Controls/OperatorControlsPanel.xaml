@@ -22,14 +22,15 @@
                 <StackPanel>
                     <Label Content="_Devices" Target="{Binding ElementName=DeviceSelector}" Margin="10,0,0,8" />
                     <ListBox x:Name="DeviceSelector" MaxHeight="460" BorderThickness="0" Background="Transparent" Foreground="#142C44"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="DeviceChanged">
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                             SelectionChanged="DeviceChanged">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="IsEnabled" Value="{Binding IsSelectable}" />
                                 <Setter Property="ToolTip" Value="{Binding AvailabilityReason}" />
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                <Setter Property="Margin" Value="0,0,0,6" />
-                                <Setter Property="Padding" Value="12" />
+                                <Setter Property="Margin" Value="0,0,0,2" />
+                                <Setter Property="Padding" Value="10,7" />
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
@@ -57,9 +58,9 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Device.Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Device.Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
                                     <TextBlock Text="{Binding AvailabilityReason}" FontSize="12" Foreground="#8B4300" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Device.DeviceId}" FontSize="14" Foreground="#586D80" Margin="0,5,0,0" />
+                                    <TextBlock Text="{Binding Device.DeviceId}" FontSize="13" Foreground="#586D80" Margin="0,2,0,0" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
