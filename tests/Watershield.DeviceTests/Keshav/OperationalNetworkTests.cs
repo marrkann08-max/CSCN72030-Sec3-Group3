@@ -20,6 +20,25 @@ public sealed class OperationalNetworkTests
         Path.Combine(AppContext.BaseDirectory, "scenarios", scenario), Roads(), Path.Combine(AppContext.BaseDirectory, "system-data", "fleet.csv"), clock);
 
     [TestMethod]
+    public void ControlsListGroupsEachVehicleTogetherWithPrimaryFirstAndSignsLast()
+    {
+        var network = Network("light-snow");
+        try
+        {
+            foreach (var d in network.Devices) d.Initialize();
+            var ids = OperatorTargetFactory.Create(network.Devices).Select(t => t.Device.DeviceId).ToArray();
+            CollectionAssert.AreEqual(new[] { "blade", "salt", "route", "dispatch" }, ids.Take(4).ToArray());
+            CollectionAssert.AreEqual(new[] { "blade-PLOW-02", "salt-PLOW-02", "route-PLOW-02", "dispatch-PLOW-02" }, ids.Skip(4).Take(4).ToArray());
+            int lastVehicle = Array.FindLastIndex(ids, id => !id.StartsWith("sign", StringComparison.Ordinal));
+            Assert.IsTrue(ids.Skip(lastVehicle + 1).All(id => id.StartsWith("sign", StringComparison.Ordinal)));
+            Assert.AreEqual("sign", ids[lastVehicle + 1]);
+            Assert.IsTrue(ids.Skip(lastVehicle - 3).Take(4).All(id => id.EndsWith("PLOW-01", StringComparison.Ordinal)),
+                "Out-of-service PLOW-01 is listed after the available vehicles.");
+        }
+        finally { foreach (var d in network.Devices) d.Shutdown(); }
+    }
+
+    [TestMethod]
     [DataRow("light-snow")]
     [DataRow("heavy-snow")]
     [DataRow("freezing-rain")]
