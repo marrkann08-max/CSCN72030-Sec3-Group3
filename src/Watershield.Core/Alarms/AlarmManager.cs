@@ -1,3 +1,4 @@
+using Watershield.Core.Risk;
 using System.Globalization;
 using Watershield.Core.Contracts;
 using Watershield.Core.Telemetry;
@@ -64,8 +65,8 @@ public sealed class AlarmManager
                     continue;
                 }
 
-                if (risk.Score is int score && score >= 60)
-                    Signal(key, score >= 80 ? AlarmSeverity.Critical : AlarmSeverity.High,
+                if (risk.Score is int score && risk.Level is RiskLevel.High or RiskLevel.Critical)
+                    Signal(key, risk.Level == RiskLevel.Critical ? AlarmSeverity.Critical : AlarmSeverity.High,
                         "Road risk reached High or Critical.", score.ToString(CultureInfo.InvariantCulture), changes);
                 else
                     Clear(key, changes);

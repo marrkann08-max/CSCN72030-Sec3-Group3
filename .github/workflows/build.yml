@@ -9,4 +9,16 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - run: dotnet build WATERSHIELD.sln --configuration Release
-      - run: dotnet test WATERSHIELD.sln --configuration Release --no-build
+      - run: dotnet test WATERSHIELD.sln --configuration Release --no-build --collect:"XPlat Code Coverage" --logger trx
+      - name: Enforce SRS core coverage
+        shell: pwsh
+        run: ./tools/Test-Coverage.ps1 -MinimumCoreLineCoverage 70
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence
+          path: |
+            tests/**/TestResults/**/*.trx
+            tests/**/TestResults/**/coverage.cobertura.xml
+            artifacts/coverage-summary.json

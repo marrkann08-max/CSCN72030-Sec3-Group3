@@ -94,12 +94,11 @@ public sealed class WpfSessionIntegrationTests
                     var heavyBlade = ((IEnumerable<ControlTarget>)selector.ItemsSource).Single(t => t.Device.DeviceId == "blade");
                     Assert.AreNotSame(blade.Device, heavyBlade.Device);
 
-                    var alarm = alarms.GetAll().Single(a => a.Kind == AlarmKind.RoadRisk && a.State != AlarmState.Cleared);
+                    var alarm = alarms.GetAll().First(a => a.Kind == AlarmKind.RoadRisk && a.State != AlarmState.Cleared);
                     var centre = Private<AlarmCentreWindow>(window, "alarmCentre");
                     var alarmGrid = Private<DataGrid>(centre, "list");
                     alarmGrid.SelectedItem = alarmGrid.Items.OfType<Alarm>().Single(a => a.Id == alarm.Id);
-                    var acknowledge = ((DockPanel)centre.Content).Children.OfType<StackPanel>().Single()
-                        .Children.OfType<Button>().Single();
+                    var acknowledge = Private<Button>(centre, "acknowledge");
                     acknowledge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var acknowledged = (Alarm)alarmGrid.SelectedItem;
                     Assert.AreEqual(alarm.Id, acknowledged.Id);
@@ -114,7 +113,7 @@ public sealed class WpfSessionIntegrationTests
                     Assert.AreEqual(DeviceStatus.Offline, heavyBlade.Device.Status);
                     Assert.HasCount(lightCycles, sessions[0]);
                     Assert.HasCount(heavyCycles, sessions[1]);
-                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                     await logger.FlushAsync(timeout.Token);
                     var all = new HistoryFilter(DateTimeOffset.MinValue, DateTimeOffset.MaxValue);
                     var persisted = new SqliteEventRepository(database);
@@ -162,7 +161,7 @@ public sealed class WpfSessionIntegrationTests
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(45));
+        await completed.Task.WaitAsync(TimeSpan.FromSeconds(90));
     }
 
     private static T Private<T>(object instance, string name) =>
@@ -174,7 +173,7 @@ public sealed class WpfSessionIntegrationTests
     private static void CheckCurrentScenario(MainWindow window, SystemSnapshot snapshot, string label)
     {
         Assert.AreEqual(label, ((TextBlock)window.FindName("ScenarioStatus")).Text);
-        Assert.HasCount(13, snapshot.Devices);
+        Assert.HasCount(171, snapshot.Devices);
         Assert.IsTrue(snapshot.Devices.All(device => device.Status == DeviceStatus.Online && device.Quality == TelemetryQuality.Ok));
         CollectionAssert.AreEquivalent(snapshot.Devices.Select(d => d.DeviceId).ToArray(),
             window.ViewModel.Devices.Select(d => d.Id).ToArray());

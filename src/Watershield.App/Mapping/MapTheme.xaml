@@ -13,7 +13,7 @@
     <SolidColorBrush x:Key="HoverBackground" Color="#EEF3F8" />
     <SolidColorBrush x:Key="MainText" Color="#142C44" />
     <SolidColorBrush x:Key="SecondaryText" Color="#3B5067" />
-    <SolidColorBrush x:Key="MapWater" Color="#EAF0F6" />
+    <SolidColorBrush x:Key="MapWater" Color="#EAF0EC" />
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 

@@ -16,13 +16,18 @@ public sealed record HistoryFilter(
 }
 
 public sealed record StoredUser(
-    string Username, string PasswordHash, string Role);
+    string Username, string PasswordHash, string Role, bool Enabled = true);
 
 /// <summary>Defines storage for append-only event history and local accounts.</summary>
 public interface IEventRepository
 {
     void Initialize();
     void Append(EventRecord item);
+    /// <summary>Saves several events. A retried batch must not duplicate events already saved.</summary>
+    void AppendBatch(IReadOnlyList<EventRecord> items)
+    {
+        foreach (EventRecord item in items) Append(item);
+    }
     /// <summary>Limits a search to the events committed when the snapshot is captured.</summary>
     HistoryFilter CaptureHistorySnapshot(HistoryFilter filter);
     IReadOnlyList<EventRecord> Query(
@@ -32,4 +37,5 @@ public interface IEventRepository
     bool HasUsers();
     bool TryBootstrap(StoredUser administrator);
     void AddUser(StoredUser user);
+    void UpdateUser(string actor, string username, string role, bool enabled) => throw new NotSupportedException("Account updates are not supported.");
 }

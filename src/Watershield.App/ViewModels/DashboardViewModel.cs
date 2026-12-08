@@ -40,6 +40,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public string Vehicles { get; private set; } = "0 reporting · 0 available";
     public string LastUpdated { get; private set; } = "—";
     public string StatusMessage { get; private set; } = "Waiting for the first telemetry cycle.";
+    public bool HasAlarms => Alarms.Count > 0;
     public bool HasCritical => Alarms.Any(alarm => alarm.Severity == "Critical");
     public string AlarmHeadline => !alarmFeedConnected ? "Alarm feed not connected"
         : Alarms.Count == 0 ? "No active alarms"

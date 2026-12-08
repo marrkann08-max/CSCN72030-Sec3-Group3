@@ -25,5 +25,12 @@
 			  CopyToOutputDirectory="PreserveNewest" />
 		<None Include="../../data/config/risk.json" Link="data/config/risk.json" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
+
+    <ItemGroup>
+        <None Include="../../data/map/roads.geojson" Link="system-data/roads.geojson" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="../../data/config/risk.json" Link="system-data/risk.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+<ItemGroup><None Include="../../data/config/fleet.csv" Link="system-data/fleet.csv" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+<ItemGroup><PackageReference Include="coverlet.collector" Version="6.0.4"><PrivateAssets>all</PrivateAssets></PackageReference></ItemGroup>
 </Project>
 

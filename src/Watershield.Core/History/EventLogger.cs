@@ -8,6 +8,7 @@ namespace Watershield.Core.History;
 /// <remarks>The bounded queue is in memory. Retriable database or I/O failures delay writes and report status.</remarks>
 public sealed class EventLogger : IAsyncDisposable
 {
+    private const int MaxBatch = 500;
     private readonly IEventRepository repository;
 
     private readonly Channel<EventRecord> queue =
@@ -16,6 +17,8 @@ public sealed class EventLogger : IAsyncDisposable
     private readonly CancellationTokenSource stop = new();
     private readonly Task worker;
     private int pending;
+    private long accepted;
+    private long written;
 
     /// <summary>Gets the number of accepted events still waiting to be saved.</summary>
     public int Pending => Volatile.Read(ref pending);
@@ -47,10 +50,12 @@ public sealed class EventLogger : IAsyncDisposable
             JsonSerializer.Serialize(payload));
 
         Interlocked.Increment(ref pending);
+        Interlocked.Increment(ref accepted);
 
         if (queue.Writer.TryWrite(item))
             return true;
 
+        Interlocked.Decrement(ref accepted);
         Interlocked.Decrement(ref pending);
 
         ReportStatus(
@@ -100,12 +105,19 @@ public sealed class EventLogger : IAsyncDisposable
         {
             await Retry(repository.Initialize);
 
+            var batch = new List<EventRecord>(MaxBatch);
             await foreach (
                 EventRecord item in
                 queue.Reader.ReadAllAsync(stop.Token))
             {
-                await Retry(() => repository.Append(item));
-                Interlocked.Decrement(ref pending);
+                // Save whatever is already queued in one transaction instead of one commit per event.
+                batch.Clear();
+                batch.Add(item);
+                while (batch.Count < MaxBatch && queue.Reader.TryRead(out EventRecord? next))
+                    batch.Add(next);
+                await Retry(() => repository.AppendBatch(batch));
+                Interlocked.Add(ref pending, -batch.Count);
+                Interlocked.Add(ref written, batch.Count);
             }
         }
         catch (OperationCanceledException)
@@ -114,11 +126,13 @@ public sealed class EventLogger : IAsyncDisposable
         }
     }
 
-    /// <summary>Waits until no accepted events remain pending, or the caller cancels the wait.</summary>
+    /// <summary>Waits until every event accepted before this call is saved, or the caller cancels the wait.</summary>
+    /// <remarks>Events logged while waiting are not awaited, so an active polling session cannot keep the flush open.</remarks>
     public async Task FlushAsync(
         CancellationToken cancellationToken = default)
     {
-        while (Pending != 0)
+        long target = Interlocked.Read(ref accepted);
+        while (Interlocked.Read(ref written) < target && Pending != 0)
         {
             if (worker.IsFaulted)
                 await worker;

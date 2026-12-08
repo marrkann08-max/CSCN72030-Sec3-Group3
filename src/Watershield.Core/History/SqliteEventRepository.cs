@@ -85,7 +85,8 @@ public sealed class SqliteEventRepository : IEventRepository
             CREATE TABLE IF NOT EXISTS Users (
                 Username TEXT PRIMARY KEY COLLATE NOCASE,
                 PasswordHash TEXT NOT NULL,
-                Role TEXT NOT NULL
+                Role TEXT NOT NULL,
+                Enabled INTEGER NOT NULL DEFAULT 1
             );
 
             CREATE VIEW IF NOT EXISTS Telemetry AS
@@ -105,6 +106,19 @@ public sealed class SqliteEventRepository : IEventRepository
             """;
 
         command.ExecuteNonQuery();
+        // Deferred: inspecting the schema must not take the write lock while the logger is appending.
+        using var migration = connection.BeginTransaction(deferred: true);
+        using var inspect = connection.CreateCommand(); inspect.Transaction = migration;
+        inspect.CommandText = "PRAGMA table_info(Users);";
+        bool hasEnabled = false;
+        using (var reader = inspect.ExecuteReader())
+            while (reader.Read()) hasEnabled |= reader.GetString(1) == "Enabled";
+        if (!hasEnabled)
+        {
+            inspect.CommandText = "ALTER TABLE Users ADD COLUMN Enabled INTEGER NOT NULL DEFAULT 1;";
+            inspect.ExecuteNonQuery();
+        }
+        migration.Commit();
     }
 
     /// <summary>Inserts one event with a normalized UTC timestamp. Repeated IDs are ignored.</summary>
@@ -135,6 +149,39 @@ public sealed class SqliteEventRepository : IEventRepository
             "$payload", item.Payload);
 
         command.ExecuteNonQuery();
+    }
+
+    /// <summary>Inserts events in one transaction on one connection. Repeated IDs are ignored, so a retried batch is safe.</summary>
+    public void AppendBatch(IReadOnlyList<EventRecord> items)
+    {
+        if (items.Count == 0) return;
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO Events VALUES(
+                $id,$time,$source,$type,
+                $severity,$user,$message,$payload
+            )
+            ON CONFLICT(Id) DO NOTHING;
+            """;
+        var id = command.Parameters.Add("$id", SqliteType.Text);
+        var time = command.Parameters.Add("$time", SqliteType.Text);
+        var source = command.Parameters.Add("$source", SqliteType.Text);
+        var type = command.Parameters.Add("$type", SqliteType.Text);
+        var severity = command.Parameters.Add("$severity", SqliteType.Text);
+        var user = command.Parameters.Add("$user", SqliteType.Text);
+        var message = command.Parameters.Add("$message", SqliteType.Text);
+        var payload = command.Parameters.Add("$payload", SqliteType.Text);
+        foreach (EventRecord item in items)
+        {
+            id.Value = item.Id; time.Value = Utc(item.TimestampUtc); source.Value = item.Source;
+            type.Value = item.Type; severity.Value = item.Severity; user.Value = item.User;
+            message.Value = item.Message; payload.Value = item.Payload;
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
     }
 
     /// <inheritdoc />
@@ -266,7 +313,7 @@ public sealed class SqliteEventRepository : IEventRepository
         using var command = connection.CreateCommand();
 
         command.CommandText = """
-            SELECT Username,PasswordHash,Role
+            SELECT Username,PasswordHash,Role,Enabled
             FROM Users WHERE Username=$name;
             """;
 
@@ -278,7 +325,7 @@ public sealed class SqliteEventRepository : IEventRepository
             ? new StoredUser(
                 reader.GetString(0),
                 reader.GetString(1),
-                reader.GetString(2))
+                reader.GetString(2), reader.GetInt64(3) != 0)
             : null;
     }
 
@@ -301,7 +348,7 @@ public sealed class SqliteEventRepository : IEventRepository
         using var command = connection.CreateCommand();
 
         command.CommandText = """
-            INSERT INTO Users
+            INSERT INTO Users (Username,PasswordHash,Role)
             SELECT $name,$hash,$role
             WHERE NOT EXISTS(SELECT 1 FROM Users);
             """;
@@ -323,15 +370,49 @@ public sealed class SqliteEventRepository : IEventRepository
         using var command = connection.CreateCommand();
 
         command.CommandText =
-            "INSERT INTO Users VALUES($name,$hash,$role);";
+            "INSERT INTO Users (Username,PasswordHash,Role,Enabled) VALUES($name,$hash,$role,$enabled);";
 
         command.Parameters.AddWithValue(
             "$name", user.Username);
         command.Parameters.AddWithValue(
             "$hash", user.PasswordHash);
         command.Parameters.AddWithValue("$role", user.Role);
+        command.Parameters.AddWithValue("$enabled", user.Enabled ? 1 : 0);
 
         command.ExecuteNonQuery();
+    }
+
+    /// <summary>Changes account permissions and writes the audit in the same transaction; the last enabled admin is protected.</summary>
+    public void UpdateUser(string actor, string username, string role, bool enabled)
+    {
+        if (!Enum.TryParse<Watershield.Core.Security.UserRole>(role, out var parsed) || !Enum.IsDefined(parsed))
+            throw new ArgumentException("Choose a valid role.");
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand(); command.Transaction = transaction;
+        command.CommandText = "SELECT COUNT(*) FROM Users WHERE Username=$actor AND Role='Administrator' AND Enabled=1;";
+        command.Parameters.AddWithValue("$actor", actor);
+        if ((long)command.ExecuteScalar()! != 1) throw new UnauthorizedAccessException("An enabled Administrator session is required.");
+        command.Parameters.AddWithValue("$name", username);
+        command.CommandText = "SELECT Username,Role,Enabled FROM Users WHERE Username=$name;";
+        string canonicalName, oldRole; bool oldEnabled;
+        using (var reader = command.ExecuteReader())
+        {
+            if (!reader.Read()) throw new ArgumentException("Account not found.");
+            canonicalName = reader.GetString(0); oldRole = reader.GetString(1); oldEnabled = reader.GetInt64(2) != 0;
+        }
+        command.CommandText = "SELECT COUNT(*) FROM Users WHERE Role='Administrator' AND Enabled=1 AND Username<>$name;";
+        if ((!enabled || role != "Administrator") && (long)command.ExecuteScalar()! == 0)
+            throw new InvalidOperationException("Keep at least one enabled Administrator account.");
+        command.CommandText = "UPDATE Users SET Role=$role,Enabled=$enabled WHERE Username=$name;";
+        command.Parameters.AddWithValue("$role", role); command.Parameters.AddWithValue("$enabled", enabled ? 1 : 0);
+        command.ExecuteNonQuery();
+        command.CommandText = "INSERT INTO Events VALUES($id,$time,'Authentication','Audit','Info',$actor,'Account permissions updated',$payload);";
+        command.Parameters.AddWithValue("$id", Guid.NewGuid().ToString("N"));
+        command.Parameters.AddWithValue("$time", Utc(DateTimeOffset.UtcNow));
+        command.Parameters.AddWithValue("$payload", System.Text.Json.JsonSerializer.Serialize(new
+            { Username = canonicalName, OldRole = oldRole, NewRole = role, OldEnabled = oldEnabled, NewEnabled = enabled }));
+        command.ExecuteNonQuery(); transaction.Commit();
     }
 
     private static string Utc(DateTimeOffset time) =>

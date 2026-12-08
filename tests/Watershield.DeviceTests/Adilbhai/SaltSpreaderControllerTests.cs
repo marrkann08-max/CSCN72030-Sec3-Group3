@@ -92,7 +92,7 @@ public sealed class SaltSpreaderControllerTests
             TelemetryPacket reading = controller.ReadTelemetry();
             Assert.AreEqual(TelemetryQuality.Fault, reading.Quality);
             Assert.AreEqual(DeviceStatus.Fault, controller.Status);
-            Assert.AreEqual(0, reading.Values.Count);
+            Assert.IsEmpty(reading.Values);
         }
         finally
         {

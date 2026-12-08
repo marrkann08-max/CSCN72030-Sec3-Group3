@@ -3,7 +3,7 @@
 Winter operations monitoring and decision support. A course prototype (CSCN72030, team BEFORE_1947) for
 Kitchener–Waterloo winter road operations.
 
-WATERSHIELD replays simulated data from 13 devices (8 sensors and 5 controllers) and polls them every 2 seconds. It
+WATERSHIELD uses the original 13 device classes (8 monitored types and 5 controller types) in a 171-instance network across 20 roads and six vehicles and polls them every 2 seconds. It
 scores each road's risk, raises and tracks alarms with suggested actions, and lets authorized users send confirmed
 commands to simulated equipment. Everything is stored in a local SQLite database. All data is simulated, and the app
 says so on screen ("Simulated data — prototype").
@@ -14,15 +14,15 @@ Open `WATERSHIELD.sln` in Visual Studio with the .NET desktop development worklo
 
 - **Sign-in with roles:** Operator, Dispatcher, Field Crew and Administrator. The first run creates the Administrator.
 - **Dashboard:** device health, highest road risk, vehicles, weather, road risk table and active alarms.
-- **Devices:** all 13 devices with status, values, age, a trend chart and the last 20 readings.
+- **Devices:** all 171 device instances with status, values, age, a trend chart and the last 20 readings.
 - **Live map:** 20 City of Kitchener road segments coloured by risk, plow positions, a searchable road list and road details.
 - **Controls:** blade, salt spreader, route, warning sign and dispatch commands with a confirmation step.
-- **Alarm Centre:** active alarms, acknowledgement, a Critical reminder and advisory suggested actions.
+- **Alarm Centre:** active alarms, acknowledgement, a Critical reminder, suggested actions and authorized approval/override.
 - **History** (Administrator): filter recorded events and export them to CSV.
-- **Settings** (Administrator): polling interval and risk thresholds, applied without a restart and audited.
+- **Settings** (Administrator): polling interval, risk thresholds and response observation period, applied without a restart and audited.
 - **Scenarios:** switch between light snow, heavy snow and freezing rain while the app is running.
 
-What isn't delivered yet is listed in the [user guide](docs/user-guide.md#not-in-this-build) and the
+What isn't delivered yet is listed in the [user guide](docs/user-guide.md#remaining-verification-and-approval) and the
 [SRS change log](docs/srs-change-log.md).
 
 ## Quick start
@@ -57,7 +57,7 @@ Each teammate's sprint notes are in `docs/` (`<name>-sprint<N>.md`).
 | `src/Watershield.App` | WPF application: sign-in, main window, dashboard, devices, map, controls, alarm centre, history |
 | `src/Watershield.Core` | Contracts, polling (`Telemetry`), risk engine, alarms, recommendations, operator controls, map model, history/SQLite, security |
 | `src/Watershield.Devices` | The 13 device classes, one folder per team member, plus `DeviceFactory` |
-| `tests/` | MSTest and xUnit test projects (295 tests at `7877809`) |
+| `tests/` | MSTest and xUnit test projects (see the current completion verification for test counts) |
 | `data/scenarios/<scenario>` | 13 CSV files per scenario (light-snow, heavy-snow, freezing-rain) |
 | `data/map/roads.geojson` | 20 road segments from City of Kitchener open data |
 | `data/config/risk.json` | Risk weights and level thresholds |
@@ -76,3 +76,9 @@ Module documentation covers [SQLite logging and history](src/Watershield.Core/Hi
 
 Work happens on `<name>/<sprint>` branches and reaches `main` through reviewed pull requests. GitHub Actions builds the
 solution and runs every test on each push and pull request.
+
+Current local Sprint 3 integration and remaining release gates: [verification record](docs/sprint3-integration-verification.md).
+
+Current feature completion, acceptance evidence and remaining checks: [completion status](docs/project-completion-status.md).
+
+Current feature completion, acceptance evidence and remaining checks: [completion status](docs/project-completion-status.md).

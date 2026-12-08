@@ -6,11 +6,14 @@ namespace Watershield.Core.Settings;
 /// <summary>Persisted runtime settings for polling and road-risk level boundaries.</summary>
 public sealed record SystemSettings(int PollingIntervalSeconds, RiskOptions Risk)
 {
+    public int ResponseWindowSeconds { get; init; } = 120;
+
     /// <summary>Validates the polling interval and all risk-engine options.</summary>
     public void Validate()
     {
         if (PollingIntervalSeconds is < 1 or > 60)
             throw new ArgumentOutOfRangeException(nameof(PollingIntervalSeconds), "Polling interval must be between 1 and 60 seconds.");
+        if (ResponseWindowSeconds is < 10 or > 3600) throw new ArgumentOutOfRangeException(nameof(ResponseWindowSeconds), "Response observation period must be 10 to 3600 seconds.");
         ArgumentNullException.ThrowIfNull(Risk);
         Risk.Validate();
     }
@@ -35,17 +38,30 @@ public sealed class SystemSettingsService
         this.audit = audit ?? throw new ArgumentNullException(nameof(audit));
     }
 
+    public string? LoadWarning { get; private set; }
+
     /// <summary>Returns the persisted configuration, or validated defaults when no file exists.</summary>
     public SystemSettings Load(RiskOptions? defaults = null)
     {
         lock (gate)
         {
             if (current is not null) return current;
-            current = File.Exists(path)
-                ? JsonSerializer.Deserialize<SystemSettings>(File.ReadAllText(path))
-                    ?? throw new InvalidDataException("Settings file must contain a JSON object.")
-                : new SystemSettings(2, defaults ?? new RiskOptions());
-            current.Validate();
+            var fallback = new SystemSettings(2, defaults ?? new RiskOptions());
+            fallback.Validate();
+            try
+            {
+                var candidate = File.Exists(path)
+                    ? JsonSerializer.Deserialize<SystemSettings>(File.ReadAllText(path))
+                        ?? throw new InvalidDataException("Settings file must contain a JSON object.")
+                    : fallback;
+                candidate.Validate();
+                current = candidate;
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException)
+            {
+                LoadWarning = "Saved settings could not be loaded. Validated defaults are active; an Administrator can review and save settings. " + error.Message;
+                current = fallback; // Preserve the original file until an explicit authorized save.
+            }
             return current;
         }
     }
@@ -82,6 +98,8 @@ public sealed class SystemSettingsService
             { error = "Settings could not be saved: " + exception.Message; return false; }
 
             current = replacement;
+            LoadWarning = null;
+            AuditIfChanged(username, "ResponseWindowSeconds", previous.ResponseWindowSeconds, replacement.ResponseWindowSeconds);
             AuditIfChanged(username, "PollingIntervalSeconds", previous.PollingIntervalSeconds, replacement.PollingIntervalSeconds);
             AuditIfChanged(username, "ElevatedMinimum", previous.Risk.ElevatedMinimum, replacement.Risk.ElevatedMinimum);
             AuditIfChanged(username, "HighMinimum", previous.Risk.HighMinimum, replacement.Risk.HighMinimum);

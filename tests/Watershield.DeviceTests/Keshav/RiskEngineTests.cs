@@ -18,7 +18,7 @@ public sealed class RiskEngineTests
         Assert.AreEqual(94, result.Score);
         Assert.AreEqual(RiskLevel.Critical, result.Level);
         Assert.IsTrue(result.IsAvailable);
-        Assert.AreEqual(6, result.ContributingReadings.Count);
+        Assert.HasCount(6, result.ContributingReadings);
         Assert.AreEqual(Now, result.TimestampUtc);
     }
 

@@ -132,7 +132,9 @@ By default the app keeps its data in `%LOCALAPPDATA%\WATERSHIELD\`
 | File | Holds |
 | --- | --- |
 | `events.db` | User accounts (passwords stored only as salted hashes), telemetry, risk, alarms, commands and audit events |
-| `settings.json` | Administrator settings (polling interval, risk thresholds); only exists after the first save |
+| `settings.json` | Polling, risk thresholds and response observation period |
+| `crew-assignments.json` | Crew-to-vehicle/equipment/route bindings |
+| `public-service-times.json` | Public-safe service timestamps from recorded treatment passes |
 
 - Both are kept between runs and between published copies.
 - **Separate data folder:** set the `WATERSHIELD_APP_DATA_DIR` environment variable before starting the app to keep
@@ -144,10 +146,10 @@ By default the app keeps its data in `%LOCALAPPDATA%\WATERSHIELD\`
   The variable only affects apps started from that PowerShell window.
 - **To start completely fresh** (new first Administrator, empty history, default settings), close the app and delete the
   data folder. This permanently removes all accounts, history and settings for that folder.
-- If an Administrator gets *"Could not run WATERSHIELD."* right after signing in, `settings.json` is probably damaged
-  (known issue, reported on PR #30). Delete just that file to get the defaults back.
-- The database grows quickly, because readings and risk are logged every polling cycle (about 60 MB in 30 minutes at
-  2 s). Delete it between long demo sessions if disk space matters.
+- Damaged settings activate validated defaults and show a warning. The original file is preserved until an Administrator explicitly saves a replacement.
+- Telemetry and risk are sampled into SQLite every 10 seconds in the app, without repeating the history buffer in each record. Commands, decisions, alarms, service and device events log as they occur.
+- Ship `data/config/fleet.csv` as well as `risk.json`, `roads.geojson` and all 39 scenario CSVs.
+- The verification record below is historical. See [current completion verification](project-completion-status.md).
 
 ## Verification record
 
@@ -170,3 +172,29 @@ By default the app keeps its data in `%LOCALAPPDATA%\WATERSHIELD\`
 
 Not checked here: a PC with **no** .NET installed (the self-contained build is meant for that) and the final release tag,
 which doesn't exist yet. Repeat this record on the release commit and on the demo laptop.
+
+## Coverage and timed window verification
+
+```powershell
+dotnet test WATERSHIELD.sln -c Release --collect:"XPlat Code Coverage" --logger trx
+.\tools\Test-Coverage.ps1
+dotnet build .\tools\WpfVerification -c Release
+dotnet .\tools\WpfVerification\bin\Release\net8.0-windows\WpfVerification.dll 60 artifacts/verification-smoke.json
+```
+
+Coverage merges Core/Devices line hits across all test projects and requires 70%. The verifier hosts the actual MainWindow with temporary simulation/history storage, cycles Dashboard/Devices/Map and all three scenarios, and records startup, UI-binding callback time and working set. It opens no production credentials/database.
+
+For the separate **eight-hour** requirement, replace `60` with `28800` and use a new output filename. Keep the laptop awake for the complete run and inspect its result. A prepared command is not a passing endurance result. Sign-in, participant UX and a manual published-app rehearsal are separate checks.
+
+## Coverage and timed window verification
+
+```powershell
+dotnet test WATERSHIELD.sln -c Release --collect:"XPlat Code Coverage" --logger trx
+.\tools\Test-Coverage.ps1
+dotnet build .\tools\WpfVerification -c Release
+dotnet .\tools\WpfVerification\bin\Release\net8.0-windows\WpfVerification.dll 60 artifacts/verification-smoke.json
+```
+
+Coverage merges Core/Devices line hits across all test projects and requires 70%. The verifier hosts the actual MainWindow with temporary simulation/history storage, cycles Dashboard/Devices/Map and all three scenarios, and records startup, UI-binding callback time and working set. It opens no production credentials/database.
+
+For the separate **eight-hour** requirement, replace `60` with `28800` and use a new output filename. Keep the laptop awake for the complete run and inspect its result. A prepared command is not a passing endurance result. Sign-in, participant UX and a manual published-app rehearsal are separate checks.

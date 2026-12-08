@@ -13,6 +13,15 @@ public partial class App : Application
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
+        // Public mode never opens the user database or asks for credentials.
+        if (e.Args.Contains("--public", StringComparer.OrdinalIgnoreCase))
+        {
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
+            MainWindow = new Public.PublicRoadWindow(standalone: true);
+            MainWindow.Show();
+            return;
+        }
+
         string path = Path.Combine(AppStorage.RootDirectory, "events.db");
 
         EventLogger? logger = null;
@@ -31,8 +40,8 @@ public partial class App : Application
 
             var window = new MainWindow(
                 username,
-                (actor, _) =>
-                    auth.Can(actor, Permission.Control),
+                (actor, device) =>
+                    auth.CanControlTarget(actor, device),
                 actor =>
                     auth.Can(actor, Permission.Acknowledge));
 

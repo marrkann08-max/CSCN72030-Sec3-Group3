@@ -29,4 +29,6 @@
     <ItemGroup>
         <None Include="../../data/scenarios/**/*.csv" Link="data/scenarios/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
+<ItemGroup><None Include="../../data/config/fleet.csv" Link="data/config/fleet.csv" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+<ItemGroup><PackageReference Include="coverlet.collector" Version="6.0.4"><PrivateAssets>all</PrivateAssets></PackageReference></ItemGroup>
 </Project>
