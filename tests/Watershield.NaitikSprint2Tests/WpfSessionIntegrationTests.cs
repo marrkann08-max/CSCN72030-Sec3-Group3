@@ -98,8 +98,7 @@ public sealed class WpfSessionIntegrationTests
                     var centre = Private<AlarmCentreWindow>(window, "alarmCentre");
                     var alarmGrid = Private<DataGrid>(centre, "list");
                     alarmGrid.SelectedItem = alarmGrid.Items.OfType<Alarm>().Single(a => a.Id == alarm.Id);
-                    var acknowledge = ((DockPanel)centre.Content).Children.OfType<StackPanel>().Single()
-                        .Children.OfType<Button>().Single();
+                    var acknowledge = Private<Button>(centre, "acknowledge");
                     acknowledge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var acknowledged = (Alarm)alarmGrid.SelectedItem;
                     Assert.AreEqual(alarm.Id, acknowledged.Id);

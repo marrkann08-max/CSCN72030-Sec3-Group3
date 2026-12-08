@@ -23,9 +23,10 @@ public sealed class LoginWindow : Window
 {
     public LoginWindow(AuthService auth)
     {
+        Watershield.App.Presentation.WindowAppearance.Apply(this);
         Title = "WATERSHIELD · Sign in";
         Width = 460;
-        Height = 380;
+        Height = 480;
         FontSize = 16;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation =
@@ -35,6 +36,9 @@ public sealed class LoginWindow : Window
         {
             Margin = new Thickness(28)
         };
+
+        panel.Children.Add(Watershield.App.Presentation.WindowAppearance.Heading("WATERSHIELD", 26));
+        panel.Children.Add(new TextBlock { Text = "Sign in to winter operations", Foreground = Watershield.App.Presentation.WindowAppearance.Brush("#526B7C"), Margin = new Thickness(0, 0, 0, 20) });
 
         var username = new TextBox();
         var password = new PasswordBox();
@@ -107,9 +111,10 @@ public sealed class AccountWindow : Window
     {
         auth.Require(Permission.ManageUsers);
 
+        Watershield.App.Presentation.WindowAppearance.Apply(this);
         Title = "WATERSHIELD · Manage users";
         Width = 440;
-        Height = 560;
+        Height = 620;
         FontSize = 16;
 
         var panel = new StackPanel
@@ -191,7 +196,10 @@ public sealed class AccountWindow : Window
         foreach (var element in new UIElement[] { new TextBlock { Text = "Existing username" }, existingName, load,
             new TextBlock { Text = "Role" }, editRole, enabled, update, editStatus }) edit.Children.Add(element);
         tabs.Items.Add(new TabItem { Header = "Update account", Content = edit });
-        Content = tabs;
+        var accountLayout = new DockPanel { Margin = new Thickness(20) };
+        var accountHeading = Watershield.App.Presentation.WindowAppearance.Heading("Manage users", 26);
+        DockPanel.SetDock(accountHeading, Dock.Top); accountLayout.Children.Add(accountHeading);
+        accountLayout.Children.Add(tabs); Content = accountLayout;
 
         save.Click += async (_, _) =>
         {
@@ -224,6 +232,7 @@ public sealed class HistoryWindow : Window
 {
     public HistoryWindow(HistoryService service)
     {
+        Watershield.App.Presentation.WindowAppearance.Apply(this);
         Title = "WATERSHIELD · History";
         Width = 1200;
         Height = 720;
@@ -234,6 +243,8 @@ public sealed class HistoryWindow : Window
             Margin = new Thickness(20)
         };
 
+        var title = Watershield.App.Presentation.WindowAppearance.Heading("Event history", 26);
+        DockPanel.SetDock(title, Dock.Top); root.Children.Add(title);
         var filters = new WrapPanel();
 
         var actions = new StackPanel

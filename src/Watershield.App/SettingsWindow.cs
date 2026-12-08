@@ -25,6 +25,7 @@ public sealed class SettingsWindow : Window
         this.service = service ?? throw new ArgumentNullException(nameof(service));
         this.username = username ?? throw new ArgumentNullException(nameof(username));
         this.apply = apply ?? throw new ArgumentNullException(nameof(apply));
+        Watershield.App.Presentation.WindowAppearance.Apply(this);
         Title = "WATERSHIELD · Administrator settings";
         Width = 520;
         SizeToContent = SizeToContent.Height;

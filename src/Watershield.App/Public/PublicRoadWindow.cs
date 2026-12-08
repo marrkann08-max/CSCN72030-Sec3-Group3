@@ -26,6 +26,7 @@ public sealed class PublicRoadWindow : Window
 
     public PublicRoadWindow(bool standalone = false)
     {
+        Watershield.App.Presentation.WindowAppearance.Apply(this);
         Title = "WATERSHIELD — Public road conditions";
         Width = 1050; Height = 650; MinWidth = 700; MinHeight = 420; FontSize = 16;
         Background = new SolidColorBrush(Color.FromRgb(243, 246, 250));

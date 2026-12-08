@@ -17,6 +17,7 @@ public sealed class CrewAssignmentWindow : Window
         CrewAssignmentStore store, IReadOnlyList<RoadSegment> network, Func<SystemSnapshot?> getSnapshot, FleetSimulation? fleet = null)
     {
         auth.Require(Permission.ManageUsers);
+        Watershield.App.Presentation.WindowAppearance.Apply(this);
         Title = "WATERSHIELD — Assign field crew"; Width = 650; Height = 780; MinWidth = 520; MinHeight = 500; FontSize = 16;
         var form = new StackPanel { Margin = new Thickness(24) };
         form.Children.Add(new TextBlock { Text = "Assign field crew", FontSize = 26, FontWeight = FontWeights.SemiBold });

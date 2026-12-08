@@ -1,3 +1,4 @@
+using System.IO;
 using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
@@ -25,6 +26,9 @@ public partial class LiveMapView : UserControl
     private const double MinZoom = 1, MaxZoom = 14, Edge = 36;
 
     private readonly MapViewModel model;
+    private RoadSegment[] contextRoads = [];
+    private Geometry? contextGeometry;
+    private (double Width, double Height, double Zoom, Vector Pan) contextViewport;
     private readonly double minLon, maxLon, minLat, maxLat, lonScale;
     private double zoom = 1;
     private Vector pan;
@@ -36,6 +40,12 @@ public partial class LiveMapView : UserControl
     {
         InitializeComponent();
         this.model = model;
+        string contextFile = System.IO.Path.Combine(AppContext.BaseDirectory, "data", "map", "context-roads.geojson");
+        try { if (File.Exists(contextFile)) contextRoads = RoadNetwork.Load(contextFile); }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            ContextCaption.Text = "Monitored segments only · surrounding street data unavailable";
+        }
 
         GeoPoint[] points = model.Roads.SelectMany(road => road.Lines).SelectMany(line => line).ToArray();
         minLon = points.Min(p => p.Longitude);
@@ -335,6 +345,7 @@ public partial class LiveMapView : UserControl
     {
         MapCanvas.Children.Clear();
         if (MapFrame.ActualWidth < 10) return;
+        DrawContextRoads();
         string? selectedId = model.Selected?.Road.Id;
 
         foreach (RoadSegment road in model.Roads)
@@ -346,13 +357,16 @@ public partial class LiveMapView : UserControl
 
             foreach (GeoPoint[] line in road.Lines)
             {
-                var points = new PointCollection(line.Select(Project));
+                var projected = line.Select(Project).ToArray();
+                double left = projected.Min(p => p.X) - 10, top = projected.Min(p => p.Y) - 10;
+                var points = new PointCollection(projected.Select(p => new Point(p.X - left, p.Y - top)));
+                double width = projected.Max(p => p.X) - left + 10, height = projected.Max(p => p.Y) - top + 10;
                 if (selected)
                 {
                     // dark halo underneath so the selected road stands out
                     MapCanvas.Children.Add(new Polyline
                     {
-                        Points = points, Stroke = (Brush)FindResource("MainText"), Opacity = 0.35, StrokeThickness = 16,
+                        Points = new PointCollection(projected), Stroke = (Brush)FindResource("MainText"), Opacity = 0.35, StrokeThickness = 16,
                         StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
                         IsHitTestVisible = false,
                     });
@@ -360,7 +374,7 @@ public partial class LiveMapView : UserControl
 
                 var shape = new Polyline
                 {
-                    Points = points,
+                    Points = points, Width = width, Height = height, Stretch = Stretch.None,
                     Stroke = colour,
                     StrokeThickness = selected ? 8 : 6,
                     StrokeStartLineCap = PenLineCap.Round,
@@ -372,17 +386,43 @@ public partial class LiveMapView : UserControl
                     ToolTip = tip,
                     Tag = road.Id,
                 };
+                Canvas.SetLeft(shape, left);
+                Canvas.SetTop(shape, top);
                 ToolTipService.SetInitialShowDelay(shape, 150);
                 shape.MouseEnter += (_, _) => shape.StrokeThickness = selected ? 11 : 10;
                 shape.MouseLeave += (_, _) => shape.StrokeThickness = selected ? 8 : 6;
                 MapCanvas.Children.Add(shape);
             }
 
-            DrawSensorMarker(road);
+            // Risk-coloured road geometry is primary; sensors appear on the selected segment.
+            if (selected) DrawSensorMarker(road);
             if (selected) DrawRoadLabel(road);
         }
 
         foreach (VehicleMarker vehicle in model.Vehicles) DrawVehicle(vehicle);
+    }
+
+    private void DrawContextRoads()
+    {
+        var viewport = (MapFrame.ActualWidth, MapFrame.ActualHeight, zoom, pan);
+        if (contextGeometry is null || contextViewport != viewport)
+        {
+            var geometry = new StreamGeometry();
+            using (var drawing = geometry.Open())
+                foreach (var road in contextRoads)
+                    foreach (var line in road.Lines)
+                    {
+                        drawing.BeginFigure(Project(line[0]), false, false);
+                        drawing.PolyLineTo(line.Skip(1).Select(Project).ToArray(), true, false);
+                    }
+            geometry.Freeze(); contextGeometry = geometry; contextViewport = viewport;
+        }
+        // One cached geometry keeps thousands of contextual streets out of the telemetry and hit-test trees.
+        MapCanvas.Children.Add(new System.Windows.Shapes.Path { Data = contextGeometry,
+            Stroke = new SolidColorBrush(Color.FromRgb(192, 207, 211)), StrokeThickness = 2.6,
+            IsHitTestVisible = false });
+        MapCanvas.Children.Add(new System.Windows.Shapes.Path { Data = contextGeometry,
+            Stroke = Brushes.White, StrokeThickness = 1.2, IsHitTestVisible = false });
     }
 
     private void DrawSensorMarker(RoadSegment road)

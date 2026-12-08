@@ -9,20 +9,20 @@
 
     <Grid Margin="16">
         <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="235" MinWidth="190" />
+            <ColumnDefinition Width="*" MinWidth="300" />
             <ColumnDefinition Width="280" MinWidth="220" />
-            <ColumnDefinition Width="*" MinWidth="360" />
-            <ColumnDefinition Width="330" MinWidth="260" />
         </Grid.ColumnDefinitions>
 
         <!-- road list -->
         <Border Style="{StaticResource Card}" Margin="0,0,16,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                    <DockPanel>
-                        <TextBlock x:Name="RoadCount" DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="0,0,0,3" />
-                        <TextBlock Text="Roads" Style="{StaticResource SectionHeading}" />
-                    </DockPanel>
-                    <TextBlock Text="Worst risk first" Style="{StaticResource Caption}" Margin="0,2,0,12" />
+                    <StackPanel>
+                        <TextBlock Text="Monitored roads" Style="{StaticResource SectionHeading}" FontSize="18"/>
+                        <TextBlock x:Name="RoadCount" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="Kitchener · highest risk first" Style="{StaticResource Caption}" Margin="0,2,0,12" />
                     <Grid>
                         <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" AutomationProperties.Name="Search roads"
                                  ToolTip="Search by street name or segment ID (Ctrl+F)" />
@@ -111,7 +111,7 @@
                         </Border>
                         <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12" Background="#D9FFFFFF" CornerRadius="6"
                                 Padding="10,5" IsHitTestVisible="False">
-                            <TextBlock Text="Scroll to zoom · drag to move · click a road for details" FontSize="12" Foreground="{StaticResource SecondaryText}" />
+                            <TextBlock x:Name="ContextCaption" Text="Kitchener streets · coloured roads are monitored · scroll to zoom" FontSize="12" Foreground="{StaticResource SecondaryText}" />
                         </Border>
                     </Grid>
                 </Border>

@@ -22,6 +22,7 @@ public sealed class FieldCrewWindow : Window
 
     public FieldCrewWindow()
     {
+        Watershield.App.Presentation.WindowAppearance.Apply(this);
         Title = "WATERSHIELD — My route"; Width = 1000; Height = 760; MinWidth = 720; MinHeight = 520;
         FontSize = 16; Background = new SolidColorBrush(Color.FromRgb(243, 246, 250));
         var panel = new StackPanel { Margin = new Thickness(24) };
