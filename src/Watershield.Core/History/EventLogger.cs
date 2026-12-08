@@ -4,6 +4,8 @@ using System.Data.Common;
 
 namespace Watershield.Core.History;
 
+/// <summary>Queues event records and persists them on a background worker.</summary>
+/// <remarks>The bounded queue is in memory. Retriable database or I/O failures delay writes and report status.</remarks>
 public sealed class EventLogger : IAsyncDisposable
 {
     private readonly IEventRepository repository;
@@ -15,25 +17,32 @@ public sealed class EventLogger : IAsyncDisposable
     private readonly Task worker;
     private int pending;
 
+    /// <summary>Gets the number of accepted events still waiting to be saved.</summary>
     public int Pending => Volatile.Read(ref pending);
 
+    /// <summary>Gets the most recent warning or recovery message.</summary>
     public string Status { get; private set; } = "";
 
+    /// <summary>Reports queue or storage status. UI subscribers must marshal to their dispatcher.</summary>
     public event Action<string>? StatusChanged;
 
+    /// <summary>Starts the worker, which initializes the repository before writing queued events.</summary>
     public EventLogger(IEventRepository repository)
     {
         this.repository = repository;
         worker = Task.Run(WriteLoop);
     }
 
+    /// <summary>Serializes and queues an event without waiting for SQLite. Returns false if the queue cannot accept it.</summary>
+    /// <remarks>Use the producer's occurrence time when available. Otherwise, the logger captures the current UTC time.</remarks>
     public bool Log(
         string source, string type, string severity,
-        string user, string message, object? payload = null)
+        string user, string message, object? payload = null,
+        DateTimeOffset? occurredAt = null)
     {
         var item = new EventRecord(
             Guid.NewGuid().ToString("N"),
-            DateTimeOffset.UtcNow,
+            occurredAt?.ToUniversalTime() ?? DateTimeOffset.UtcNow,
             source, type, severity, user, message,
             JsonSerializer.Serialize(payload));
 
@@ -105,6 +114,7 @@ public sealed class EventLogger : IAsyncDisposable
         }
     }
 
+    /// <summary>Waits until no accepted events remain pending, or the caller cancels the wait.</summary>
     public async Task FlushAsync(
         CancellationToken cancellationToken = default)
     {
@@ -131,6 +141,7 @@ public sealed class EventLogger : IAsyncDisposable
         }
     }
 
+    /// <summary>Closes the queue and drains accepted events. An ongoing outage causes an I/O error on timeout.</summary>
     public async ValueTask DisposeAsync()
     {
         queue.Writer.TryComplete();
